@@ -306,7 +306,7 @@ header.scrolled{box-shadow:0 4px 30px rgba(0,0,0,.6)}
 	}
 }
 
-/* === Trailing 2-Card Equal Centered Row Fix === */
+/* === Trailing 2-Card Equal Centered Row Fix (UPDATED) === */
 .card-grid.trailing-pair-centered,
 .project-grid.trailing-pair-centered,
 .written-grid.trailing-pair-centered,
@@ -321,14 +321,22 @@ header.scrolled{box-shadow:0 4px 30px rgba(0,0,0,.6)}
 	grid-column: span 2 !important;
 }
 
-.card-grid.trailing-pair-centered > .trailing-pair-card:nth-last-child(2) {
+/* FIX: Added all grid types to the centering rules */
+.card-grid.trailing-pair-centered > .trailing-pair-card:nth-last-child(2),
+.project-grid.trailing-pair-centered > .trailing-pair-card:nth-last-child(2),
+.written-grid.trailing-pair-centered > .trailing-pair-card:nth-last-child(2),
+.contact-grid.trailing-pair-centered > .trailing-pair-card:nth-last-child(2) {
 	grid-column: 2 / span 2 !important;
 }
 
-.card-grid.trailing-pair-centered > .trailing-pair-card:last-child {
+.card-grid.trailing-pair-centered > .trailing-pair-card:last-child,
+.project-grid.trailing-pair-centered > .trailing-pair-card:last-child,
+.written-grid.trailing-pair-centered > .trailing-pair-card:last-child,
+.contact-grid.trailing-pair-centered > .trailing-pair-card:last-child {
 	grid-column: 4 / span 2 !important;
 }
 
+/* Also update the mobile media query below it so it properly resets on small screens */
 @media (max-width: 900px), (orientation: portrait) and (max-width: 768px) {
 	.card-grid.trailing-pair-centered,
 	.project-grid.trailing-pair-centered,
@@ -338,8 +346,9 @@ header.scrolled{box-shadow:0 4px 30px rgba(0,0,0,.6)}
 	}
 
 	.card-grid.trailing-pair-centered > *,
-	.card-grid.trailing-pair-centered > .trailing-pair-card:nth-last-child(2),
-	.card-grid.trailing-pair-centered > .trailing-pair-card:last-child {
+	.project-grid.trailing-pair-centered > *,
+	.written-grid.trailing-pair-centered > *,
+	.contact-grid.trailing-pair-centered > * {
 		grid-column: auto !important;
 	}
 }
