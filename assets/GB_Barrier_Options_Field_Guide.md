@@ -197,6 +197,7 @@ And the LEGO box doesn't stop there: **Breeden–Litzenberger** turns strike der
   - Appendix H: Guided reading, bibliography and self-study programme
   - Appendix I: Laplace, contour integration, Fourier/DFT/FFT and a complete three-method barrier benchmark
   - Appendix J: The Symbolic Alchemist, calculus identities, SymPy formula construction and independent validation
+- Appendix K: Probability pies, Radon–Nikodym intuition, Brownian reflection, direct SciPy quadrature and the QUAD model map
 
 
 ---
@@ -510,7 +511,41 @@ Welcome to the looking-glass.
 
 
 
+
+> **Figure portability:** The manuscript intentionally uses `figures/name.png` relative links. For local Markdown rendering, keep the complete `figures/` directory beside this Markdown. The QA package does not include PNG assets; the remaining original-book images have not been supplied to this environment and were not invented or replaced. Browser-based StackEdit may not load local relative files even when the links are correct.
+
 # 1. What exactly are we pricing?
+
+> **Following the Brownian rabbit | Chapter 1: The contract comes before the mathematics.**  
+> Start with a European call: its payoff is positive only when $S_T>K$. The risk-neutral event is $\{S_T>K\}$, but the **price** is the discounted average of the *amount* paid, not just the percentage of winning paths. Now add a barrier and split those winning paths into two disjoint groups: those that never touched it and those that did. **Try:** Appendix K.1–K.2, then the probability-pie cells in the unified notebook. **Next:** Chapter 2 supplies a model for assigning probabilities to these paths.
+
+
+### The first complete journey: from a probability event to a price
+
+*The rabbit has not met a barrier yet. That is deliberate: before we ask whether it touched a wall, we must understand how to price a journey that only cares where it finishes.*
+
+A European call is a promise: at time $T$, receive the amount by which the share price exceeds the strike, if positive. Its payoff is
+
+$$g(S_T)=(S_T-K)^+=(S_T-K)\mathbf 1_{\{S_T>K\}}.$$
+
+The **event** $A=\{S_T>K\}$ tells us *which* outcomes pay. The **amount** $S_T-K$ tells us *how much* each winning outcome pays. Neither alone is an option price. Under a deterministic domestic short rate and a risk-neutral measure $\mathbb Q$,
+
+$$C_0=e^{-rT}\mathbb E^{\mathbb Q}\!\left[(S_T-K)\mathbf 1_A\right].$$
+
+Imagine a school raffle with many possible prizes. You cannot calculate the raffle's value by counting winning tickets alone: a £1 win and a £100 win are not equal. Instead, multiply each prize by its chance and add. An integral is the continuous version of that sum.
+
+If $p_{\mathbb Q}^{S_T}(s)$ is the terminal **spot-price** density,
+
+$$\boxed{C_0=e^{-rT}\int_K^\infty(s-K)p_{\mathbb Q}^{S_T}(s)\,ds.}$$
+
+This is **single-pass quadrature**: one payoff, one density, one measure. The corresponding put uses $\int_0^K(K-s)p_{\mathbb Q}^{S_T}(s)ds$. Under lognormal GBM it is convenient to use $x=\log(s/S_0)$ and its log-return density $\phi_{\mathbb Q}(x)$:
+
+$$\boxed{C_0=e^{-rT}\int_{\log(K/S_0)}^\infty(S_0e^x-K)\phi_{\mathbb Q}(x)\,dx.}$$
+
+**Decoder:** $C_0$ is today's price; $S_0$ today's spot; $S_T$ the random terminal spot; $K$ the strike; $T$ years to expiry; $r$ the continuous discount rate; $p^{S_T}_{\mathbb Q}$ the density *per unit spot*; $\phi_{\mathbb Q}$ the density *per unit log-return*. We must not substitute one density for the other without the Jacobian $ds=s\,dx$.
+
+**Try it:** Appendix K.1 and the SciPy notebook. Check that quadrature agrees with the later Black–Scholes formula. Then change $K$ and observe that probability of winning and expected payoff change differently.
+
 
 ### 🔍 Chapter Decoder: Jargon, Intuition & Mathematical Anatomy
 
@@ -628,6 +663,60 @@ $$V_{reb}=\mathbb E^{\mathbb Q}[D(0,\tau_D)R\mathbf1_{\{\tau_D\le T\}}].\tag{4}$
 
 # 2. From Black–Scholes to a straight-line barrier
 
+> **Following the Brownian rabbit | Chapter 2: Two lenses on the same European call.**  
+> The direct lens is $C_0=e^{-rT}\int_K^\infty(s-K)p_{\mathbb Q}(s)\,ds$. It needs just the cash risk-neutral density and is immediately suitable for SciPy quadrature. The analytical lens splits the asset and strike contributions: $C_0=S_0e^{-qT}\mathbb Q^S(S_T>K)-Ke^{-rT}\mathbb Q(S_T>K)$. Under GBM the probabilities are $N(d_1)$ and $N(d_2)$ **respectively**. The two measures weight the *same* event differently; they are not two pie slices. The Radon–Nikodym derivative $d\mathbb Q^S/d\mathbb Q|_{\mathcal F_T}=e^{-(r-q)T}S_T/S_0$ is the change of weights. Girsanov explains the associated change in Brownian drift. **Try:** Appendix J (Gaussian identities), Appendix K.1 and the unified notebook. **Next:** Chapter 3 asks what happens when the *journey*, not just the destination, matters.
+
+
+### Why Black–Scholes has two normal probabilities
+
+**Start with the event, not with $d_1$ or $d_2$.** A call pays on $A=\{S_T>K\}$. Algebraically splitting its payoff gives
+
+$$\begin{aligned}
+C_0={}&e^{-rT}\mathbb E^{\mathbb Q}[S_T\mathbf 1_A]\\
+&-Ke^{-rT}\mathbb Q(A).
+\end{aligned}$$
+
+The second term is easy: a fixed strike times the chance it is paid. The first term weights each winning path by the terminal share price. To turn that *asset-weighted expectation* into a probability, introduce the dividend-reinvested stock numeraire $N_t=e^{qt}S_t$ and the associated stock measure $\mathbb Q^S$:
+
+$$\left.\frac{d\mathbb Q^S}{d\mathbb Q}\right|_{\mathcal F_T}
+=\frac{e^{-(r-q)T}S_T}{S_0}.$$
+
+This **Radon–Nikodym derivative** is the conversion factor between probability weights. A high terminal share price receives more weight under $\mathbb Q^S$ than under $\mathbb Q$. It is not a new payoff event and not a second slice of the same pie.
+
+$$\boxed{\begin{aligned}
+C_0={}&S_0e^{-qT}\mathbb Q^S(S_T>K)\\
+&-Ke^{-rT}\mathbb Q(S_T>K).
+\end{aligned}}$$
+
+Now, *and only now*, specialize to GBM:
+
+$$\begin{aligned}
+\mu_{\mathbb Q}&=r-q-\tfrac12\sigma^2,\\
+\mu_{\mathbb Q^S}&=r-q+\tfrac12\sigma^2,\\
+d_2&=\frac{\log(S_0/K)+\mu_{\mathbb Q}T}{\sigma\sqrt T},\\
+d_1&=\frac{\log(S_0/K)+\mu_{\mathbb Q^S}T}{\sigma\sqrt T}\\
+&=d_2+\sigma\sqrt T.
+\end{aligned}$$
+
+Therefore $N(d_2)=\mathbb Q(S_T>K)$ and $N(d_1)=\mathbb Q^S(S_T>K)$. **Correction worth remembering:** $d_1$ belongs to the stock-measure probability, and $d_2$ to the cash-measure probability, not the reverse. $d_1,d_2$ are standardized thresholds, while $N(d_1),N(d_2)$ are probabilities.
+
+#### Radon–Nikodym versus Girsanov: cousins, not synonyms
+
+Radon–Nikodym tells us *how likelihoods are reweighted*. Girsanov tells us *what happens to the drift of a Brownian-driven process* under an equivalent change of measure. Under the stock measure,
+
+$$\begin{aligned}
+dW_t^{\mathbb Q^S}&=dW_t^{\mathbb Q}-\sigma\,dt,\\
+d\log S_t&=\left(r-q+\tfrac12\sigma^2\right)dt
++\sigma\,dW_t^{\mathbb Q^S}.
+\end{aligned}$$
+
+The log drift rises by $\sigma^2$. This is why $d_1$ differs from $d_2$ by $\sigma\sqrt T$. The change of measure is legitimate only when the density process is a true martingale and the numeraire is appropriate; deterministic $r,q$ and standard GBM satisfy these conditions.
+
+**Where it breaks:** under stochastic rates, different payout currencies, jumps or a nontradable proposed numeraire, this exact two-term form may require changes. Under local or stochastic volatility, the measure-change idea survives under suitable assumptions, but $d_1,d_2$ need not exist as Gaussian CDF arguments.
+
+**Try it:** Appendix J's Gaussian identities and Appendix K.1; independently compute the direct $\mathbb Q$ quadrature and the two probability legs.
+
+
 ### 🔍 Chapter Decoder: Jargon, Intuition & Mathematical Anatomy
 
 #### Before the Jargon: Why Does This Idea Exist?
@@ -709,6 +798,56 @@ $$\ln S_t-\ln S_0=\int_0^t(r-q-\sigma^2/2)ds+\sigma\int_0^tdW_s.\tag{10}$$
 A 10% fall followed by a 10% rise is not zero net change: $0.9\times1.1=0.99$. Log returns add instead: $\ln(0.9)+\ln(1.1)=\ln(0.99)$. Multiplicative price barriers become additive levels in log space, which is exactly the geometry required by Gaussian reflection. Under a normal/Bachelier model, however, the **price itself** already has additive Gaussian increments; do not log a process that may cross zero.
 
 # 3. Reflection: the first mirror
+
+> **Following the Brownian rabbit | Chapter 3: One photograph, two possible journeys.**  
+> Draw a probability pie under **one measure**: ITM-and-survived, ITM-and-hit, and OTM. Only the first slice pays a knock-out call. The weighted reflected Gaussian is **not** an extra slice: it is the device for calculating the hit-and-recover portion. Reflect after the first touch in log space, $x\mapsto 2b-x$; in spot space the reflected endpoint becomes $B^2/S_T$. Removing and restoring drift gives the image coefficient $(B/S_0)^{2\mu/\sigma^2}$. **Try:** Appendix K.2–K.4, including both pie charts and density plots. **Next:** Chapter 4 converts this surviving probability density into actual money.
+
+
+### The first-touch mirror: a derivation with no unexplained magic
+
+Start with the genuine path event for a down-and-out call, $L<S_0$:
+
+$$A_{DO}=\{S_T>K,\ \min_{0\le t\le T}S_t>L\}.$$
+
+Its complement *among winning terminal paths* is $A_{DI}=\{S_T>K,\min_{t\le T}S_t\le L\}$. These events are disjoint and together give $\{S_T>K\}$. That is the probability pie, before any normal CDF appears.
+
+Write $X_t=\log(S_t/S_0)$, $b=\log(L/S_0)<0$, and $x=X_T$. In a driftless Brownian model, take any path that touches $b$ and then returns to end at $x>b$. Stop at its first touch and reflect every later increment. Its mirrored endpoint is
+
+$$x^\star=b-(x-b)=2b-x.$$
+
+This is **one** reflection. The factor of two is elementary geometry. Returning to spot coordinates,
+
+$$\boxed{S_T^\star=S_0e^{2b-x}=\frac{L^2}{S_T}.}$$
+
+The mirror is a one-to-one pairing for driftless Brownian paths. But GBM log-price has drift $\mu$. Temporarily remove it using an equivalent driftless measure, under which the endpoint likelihood for restoring drift is
+
+$$R_\mu(x)=\exp\!\left(\frac{\mu x}{\sigma^2}
+-\frac{\mu^2T}{2\sigma^2}\right).$$
+
+If $g_T$ is the zero-drift Gaussian density, the hit-and-return density is $R_\mu(x)g_T(x-2b)$. Completing the Gaussian square yields
+
+$$\begin{aligned}
+R_\mu(x)g_T(x-2b)
+={}&\exp\!\left(\frac{2\mu b}{\sigma^2}\right)\\
+&\times\phi_\mu(x-2b),
+\end{aligned}$$
+
+where $\phi_\mu$ is the ordinary Gaussian log-return density with drift $\mu$. Since $b=\log(L/S_0)$,
+
+$$\boxed{w_\mu(L)=e^{2\mu b/\sigma^2}
+=\left(\frac{L}{S_0}\right)^{2\mu/\sigma^2}.}$$
+
+The image multiplier is a *likelihood correction*, not a probability. Under $\mathbb Q^S$, $\mu$ increases by $\sigma^2$, so the reflection exponent increases by **two**. This is precisely why barrier analytical formulas have different powers in their asset and strike legs.
+
+For terminal log-returns $x>b$, the surviving density is
+
+$$\boxed{p_{\mathrm{alive}}^{\mathbb Q}(x)
+=\phi_{\mathbb Q}(x)-w_{\mathbb Q}(L)\phi_{\mathbb Q}(x-2b).}$$
+
+For $x\le b$, surviving density is zero. The knocked-in density is free minus surviving density on **both** sides of the barrier. Do not mistakenly extend the image-only formula to the forbidden terminal side.
+
+**Why this fails elsewhere:** state-dependent local volatility, correlated stochastic volatility and curved time-dependent boundaries generally destroy the fixed-coefficient mirror symmetry. The *path event* remains correct; only this Gaussian probability engine fails. See Appendix K.3–K.4 for probability pies and the corresponding plotted densities.
+
 
 ### 🔍 Chapter Decoder: Jargon, Intuition & Mathematical Anatomy
 
@@ -802,7 +941,122 @@ $$\frac{p_\mu(T,y\mid x)}{p_0(T,y\mid x)}=\exp\left[\frac{\mu(y-x)}{\sigma^2}-\f
 
 **Three checks:** (i) at $y=0$ the two terms cancel; (ii) for $\mu=0$ the image weight equals one; (iii) integrating the killed density over $y>0$ gives a probability between zero and one. The individual image term is not itself a probability distribution on the alive domain.
 
+### 3.4 Visualising the mirror: log space versus spot price space
+
+Before turning the killed density into an option price, look at what reflection actually does to a single random path. In log-return coordinates $X_t = \ln(S_t / S_0)$, a lower barrier $H$ sits at the flat horizontal line $b = \ln(H / S_0) < 0$. When a driftless path hits $b$ at time $\tau$ and rebounds above it, reflecting every increment after $\tau$ produces an exact geometric mirror twin $X_t^\star = 2b - X_t$.
+
+When we exponentiate back to spot prices $S_t = S_0 e^{X_t}$, that flat mirror bends into a reciprocal curve:
+
+$$S_t^\star = S_0 e^{2b - X_t} = \frac{H^2}{S_t} \qquad (t \ge \tau).$$
+
+**Everyday intuition:** Suppose the barrier is $H = 85$. If the original path rebounds from $85$ up to $106.25$ ($+\$21.25$), its mirror twin drops to $85^2 / 106.25 = 68.00$ ($-\$17.00$). Percentage moves are symmetric in log space, which is why taking logarithms first is essential.
+
+```python
+import numpy as np
+import matplotlib.pyplot as plt
+
+# 1. Parameters
+rng = np.random.default_rng(42)
+S0, H, T, sigma = 100.0, 85.0, 1.0, 0.25
+mu = 0.0  # Driftless in log space so mirror reflection is pure geometry
+N = 1000
+t = np.linspace(0, T, N + 1)
+dt = T / N
+
+# 2. Simulate a Brownian log-price path that touches b = ln(H/S0) and recovers above it
+b = np.log(H / S0)
+while True:
+    dW = rng.normal(0.0, np.sqrt(dt), size=N)
+    X = np.concatenate([[0.0], np.cumsum(mu * dt + sigma * dW)])
+    if X.min() <= b and X[-1] > b + 0.05:  # Touched barrier, ended safely above
+        break
+
+# 3. Locate first hitting index tau and reflect every subsequent increment
+tau_idx = np.argmax(X <= b)
+tau_time = t[tau_idx]
+
+X_refl = X.copy()
+X_refl[tau_idx:] = 2.0 * b - X[tau_idx:]
+
+# 4. Map BOTH paths back to spot price space: S_t = S0 * exp(X_t)
+S = S0 * np.exp(X)
+S_refl = S0 * np.exp(X_refl)  # Equals H^2 / S_t for t >= tau
+
+# 5. Plot side-by-side: Log Space (true mirror) vs. Price Space (curved mirror)
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 5))
+
+ax1.plot(t, X, color="#1f77b4", lw=1.6, label=r"Original Path $X_t = \ln(S_t/S_0)$")
+ax1.plot(t[tau_idx:], X_refl[tau_idx:], color="#d62728", ls="--", lw=1.6, label=r"Reflected Twin $2b - X_t$")
+ax1.axhline(b, color="black", lw=1.2, label=rf"Log Barrier $b = \ln(H/S_0) = {b:.3f}$")
+ax1.scatter([tau_time], [X[tau_idx]], color="black", zorder=5, label=rf"First Touch $\tau = {tau_time:.2f}$")
+ax1.set_title("Log Space: Exact Geometric Mirror Symmetry")
+ax1.set_xlabel("Time $t$")
+ax1.set_ylabel("Log-Return $X_t$")
+ax1.legend(loc="upper left", fontsize=9)
+ax1.grid(alpha=0.25)
+
+ax2.plot(t, S, color="#1f77b4", lw=1.6, label=r"Original Spot $S_t$")
+ax2.plot(t[tau_idx:], S_refl[tau_idx:], color="#d62728", ls="--", lw=1.6, label=r"Reflected Twin $S_t^* = H^2 / S_t$")
+ax2.axhline(H, color="black", lw=1.2, label=rf"Spot Barrier $H = {H}$")
+ax2.scatter([tau_time], [S[tau_idx]], color="black", zorder=5, label=rf"First Touch $\tau$")
+ax2.set_title(r"Spot Price Space: Curved Reflection ($S_t \cdot S_t^* = H^2$)")
+ax2.set_xlabel("Time $t$")
+ax2.set_ylabel("Asset Price $S_t$")
+ax2.legend(loc="upper left", fontsize=9)
+ax2.grid(alpha=0.25)
+
+plt.tight_layout()
+plt.show()
+```
+
 # 4. Integrating the payoff: single-barrier closed forms
+
+For example, if a barrier-price component is $V_{\mathrm{image}}=w(S,\sigma)F(z(S,\sigma))$, its mixed sensitivity is
+
+$$
+\begin{aligned}
+\frac{\partial^2 V_{\mathrm{image}}}{\partial S\,\partial\sigma}
+={}& w_{S\sigma}F(z)\\
+&+w_S F'(z)z_\sigma\\
+&+w_\sigma F'(z)z_S\\
+&+w F''(z)z_Sz_\sigma\\
+&+w F'(z)z_{S\sigma}.
+\end{aligned}
+$$
+
+**Plain English:** changing volatility can affect the mirror *weight*, the normal-CDF *argument*, and their interaction. Every row is a distinct chain-rule contribution. Here subscripts denote partial derivatives, and $F'$ and $F''$ denote derivatives of the outer function. This is a **layout and calculus example**, not a replacement for the model-specific Vanna or Volga formulas.
+
+For Volga/Vomma, similarly separate weight derivatives, inner-argument derivatives, and cross-products. Never silently drop terms involving the reflection exponent.
+
+> **Following the Brownian rabbit | Chapter 4: From surviving probability to a price.**  
+> First write the payoff times the killed density and integrate under $\mathbb Q$. Only **after** the path event and the direct integral are clear should we split asset and strike legs under $\mathbb Q^S$ and $\mathbb Q$ and evaluate Gaussian CDFs. Test both strike/barrier regimes and verify $V_{\rm in}+V_{\rm out}=V_{\rm vanilla}$ separately for the asset and cash probabilities. **Try:** Appendix K.5 and Appendix J for completing the square and Greek derivatives. **Next:** Chapter 5 adds a second wall, so a single mirror is no longer sufficient.
+
+
+### Price the barrier directly before reaching for closed forms
+
+Take a lower barrier $L<S_0$ and strike $K\ge L$. The down-and-out call pays only on $\{S_T>K,\min_{t\le T}S_t>L\}$. In log coordinates $k=\log(K/S_0)$ and $b=\log(L/S_0)$, its **single-pass quadrature** is
+
+$$\begin{aligned}
+C_{DO}={}&e^{-rT}\int_k^\infty(S_0e^x-K)\\
+&\quad\times\left[\phi_{\mathbb Q}(x)
+-w_{\mathbb Q}(L)\phi_{\mathbb Q}(x-2b)\right]dx.
+\end{aligned}$$
+
+This is the actual monetary payoff multiplied by the density of paths that survived. A computer can integrate it without ever invoking $\mathbb Q^S$. For $K<L$, survival already guarantees $S_T>L>K$, so replace the lower integration bound by $b$.
+
+Now recover the analytical split **from the same event**:
+
+$$\begin{aligned}
+C_{DO}={}&S_0e^{-qT}\mathbb Q^S(S_T>K,\underline S_T>L)\\
+&-Ke^{-rT}\mathbb Q(S_T>K,\underline S_T>L).
+\end{aligned}$$
+
+Under each measure, surviving probability equals the unrestricted terminal probability **minus** the weighted reflected interval probability. The image weight must use the drift of that measure. Only after deriving those probability statements should the intervals be evaluated with Gaussian CDF differences. The same logic applies to the other strike regimes, upper barriers and puts, with their correct terminal corridors.
+
+**Three independent checks:** (i) knock-in plus knock-out equals vanilla under each measure; (ii) sending the barrier away recovers vanilla; (iii) direct $\mathbb Q$ quadrature agrees with the two-measure analytical formula. The SciPy exercises in Appendix K implement these checks for illustrative GBM calls and puts.
+
+**Why we will need more machinery:** a second wall demands infinitely repeated images; a moving wall often needs a Volterra first-hit equation; LV/SV/SLV require killed transition operators or simulation. The financial expectation has not changed, but its probability density is no longer a simple mirrored Gaussian.
+
 
 ### 🔍 Chapter Decoder: Jargon, Intuition & Mathematical Anatomy
 
@@ -870,6 +1124,71 @@ $$\boxed{C_{DO}=e^{-rT}[G(m_+)-wG(m_-)].} \tag{21}$$
 
 **Plain English:** original Gaussian call expectation minus the reflected Gaussian call expectation. This formula works whether $K$ lies above or below the lower barrier.
 
+### Hand-Holding Walkthrough: How a Surviving Density Turns into Dollars
+
+Before unpacking Equation (21) into four normal CDFs, pause and trace the arithmetic from Chapter 3's probability density to actual money:
+
+1. **List every surviving destination $y = \ln(S_T/H) > 0$** above the wall at expiry $T$.
+2. **Read its surviving probability density $p^A_\mu(T, y \mid x)$** from Chapter 3:
+   $$\underbrace{p^A_\mu(T, y \mid x)}_{\text{Survivors at } y} \;=\; \underbrace{p_\mu(T, y \mid x)}_{\text{Everyone ending at } y} \;-\; \underbrace{w \cdot p_\mu(T, y \mid -x)}_{\text{Those who hit } 0 \text{ and bounced back}}.$$
+3. **Attach the cash payout $(He^y - K)^+$** at each destination. If $He^y \le K$ (so $y \le \ln(K/H)$), the option expires worthless ($0$). Therefore we only sum over destinations above $b = \max(0, \ln(K/H))$.
+
+Imagine slicing the number line above $b$ into thousands of narrow buckets of width $\Delta y$. In bucket $k$, the option pays $(He^{y_k} - K)$ dollars, and the probability of surviving into that bucket is $p^A_\mu(T, y_k \mid x)\,\Delta y$. Multiply them, add every bucket, and discount back to today by $e^{-rT}$:
+
+$$\text{Price} \;\approx\; e^{-rT} \sum_{y_k > b} \underbrace{(He^{y_k} - K)}_{\text{Dollars paid}} \times \underbrace{\Big[p_\mu(T, y_k \mid x) - w\,p_\mu(T, y_k \mid -x)\Big]\Delta y}_{\text{Surviving probability in bucket } k}.$$
+
+**Why does this split into "Vanilla Call minus Reflected Call"?** Because multiplication distributes over subtraction. We are not inventing a negative probability; we are adding up the payout of *all* terminal winners first, and then subtracting $w$ times the payout of the disqualified paths that touched the barrier and recovered.
+
+#### Direct Quadrature Verification (Before Using Closed Forms)
+
+Running this exact bucket sum via `scipy.integrate.quad` on our Section 4.3 parameters ($S_0 = 100, K = 100, H = 80, r = 3\%, q = 1\%, \sigma = 20\%, T = 1$) produces **8.73472240** directly from the densities—giving us an independent target before we derive a single normal CDF:
+
+```python
+import numpy as np
+from scipy.stats import norm
+from scipy.integrate import quad
+
+# 1. Contract & Market Parameters (matches Section 4.3 worked example)
+S0, K, H = 100.0, 100.0, 80.0
+r, q, sigma, T = 0.03, 0.01, 0.20, 1.0
+
+# 2. Log-distance coordinates above the barrier H (barrier sits at y = 0)
+x = np.log(S0 / H)                      # Starting log-distance above wall (> 0)
+b = max(0.0, np.log(K / H))             # Integration floor: above BOTH H and K
+mu = r - q - 0.5 * sigma**2             # Risk-neutral log-price drift
+v = sigma * np.sqrt(T)                  # Total log-return standard deviation
+w = np.exp(-2.0 * mu * x / sigma**2)    # Drift-reflection image weight
+
+# 3. Densities from Chapter 3
+def unrestricted_density(y):
+    return norm.pdf(y, loc=x + mu * T, scale=v)
+
+def reflected_image_density(y):
+    return w * norm.pdf(y, loc=-x + mu * T, scale=v)
+
+def killed_density(y):
+    return unrestricted_density(y) - reflected_image_density(y)
+
+# 4. Direct Quadrature: Discounted sum of (Payoff_at_y) * (Surviving_Density_at_y)
+y_max = x + mu * T + 12.0 * v  # Cap upper tail at +12 std devs to avoid exp(y) overflow
+
+vanilla_piece = np.exp(-r * T) * quad(
+    lambda y: (H * np.exp(y) - K) * unrestricted_density(y), b, y_max
+)[0]
+
+knocked_out_piece = np.exp(-r * T) * quad(
+    lambda y: (H * np.exp(y) - K) * reflected_image_density(y), b, y_max
+)[0]
+
+price_quad = np.exp(-r * T) * quad(
+    lambda y: (H * np.exp(y) - K) * killed_density(y), b, y_max
+)[0]
+
+print(f"1. All ITM paths (Vanilla Call)      : {vanilla_piece:.8f}")
+print(f"2. Hit-and-recovered paths (Image)   : {knocked_out_piece:.8f}")
+print(f"3. Down-and-Out Call (1 minus 2)     : {price_quad:.8f}")
+```
+
 ## 4.1 Familiar four-normal-CDF formula for $K\ge H$
 
 Define $\lambda=(r-q+\sigma^2/2)/\sigma^2$ and
@@ -889,6 +1208,22 @@ Substitution of (20) into (21) yields
 $$\boxed{\begin{aligned}C_{DO}={}&S_0e^{-qT}\Phi(d_1)-Ke^{-rT}\Phi(d_2)\\&-S_0e^{-qT}(H/S_0)^{2\lambda}\Phi(\widetilde d_1)\\&+Ke^{-rT}(H/S_0)^{2\lambda-2}\Phi(\widetilde d_2).\end{aligned}} \tag{24}$$
 
 **Plain English:** the first line is the vanilla call. The remaining two lines are the reflected-path correction and remove the value of paths that touched the lower barrier. The powers of $H/S_0$ come from the drift-adjusted image weight, not from guesswork.
+
+#### Where Do the Two Different Powers $(H/S_0)^{2\lambda}$ and $(H/S_0)^{2\lambda - 2}$ Come From?
+
+A common sticking point when reading Equation (24) is wondering why the reflected stock leg carries $(H/S_0)^{2\lambda}$ while the reflected strike leg carries $(H/S_0)^{2\lambda - 2}$. It is pure school algebra—no new probability theorem is involved:
+
+1. **Start with the image weight $w$ from Chapter 3:**
+   $$w = e^{-2\mu x/\sigma^2} = \left(\frac{S_0}{H}\right)^{-2\mu/\sigma^2} = \left(\frac{H}{S_0}\right)^{2\mu/\sigma^2}, \qquad \text{where } \mu = r - q - \tfrac{1}{2}\sigma^2.$$
+   
+2. **Rewrite the exponent using $\lambda = (r - q + \tfrac{1}{2}\sigma^2)/\sigma^2$:**
+   Notice that $\mu = (r - q + \tfrac{1}{2}\sigma^2) - \sigma^2$, so dividing by $\sigma^2$ gives $\frac{\mu}{\sigma^2} = \lambda - 1$. Multiplying by $2$ immediately yields the **strike-leg power**:
+   $$w = \left(\frac{H}{S_0}\right)^{2\lambda - 2}.$$
+   
+3. **Why does the stock leg gain $+2$ in its exponent?**
+   When we evaluate the asset integral $H M_1(m_-; b, \infty)$ using Equation (20), the prefactor $H e^{m_- + v^2/2}$ brings out an extra factor of $(H / S_0)^2$:
+   $$H e^{(-x + \mu T) + \sigma^2 T / 2} = H \left(\frac{H}{S_0}\right) e^{(r - q)T} = S_0 e^{(r - q)T} \left(\frac{H}{S_0}\right)^2.$$
+   Multiplying $w = (H/S_0)^{2\lambda - 2}$ by that $(H/S_0)^2$ factor adds $2$ to the exponent, giving $(H/S_0)^{2\lambda}$ in front of $\Phi(\widetilde d_1)$—the exact same $+2$ shift we saw in Chapter 3 when changing from the cash measure $\mathbb Q$ to the stock measure $\mathbb Q^S$.
 
 ## 4.2 One unified formula for all four knock-outs
 
@@ -939,22 +1274,26 @@ $$C_{DO}(S_0) = C_{BS}(S_0, K) - w(S_0)\,C_{BS}(S_0^*, K), \qquad w(S_0) = \left
 
 where $\lambda = (r - q + \sigma^2/2)/\sigma^2$ and $C_{BS}(S, K) = S e^{-qT}\Phi(d_1(S,K)) - K e^{-rT}\Phi(d_2(S,K))$. Because $S_0$ enters both the power weight $w(S_0)$ and the reflected spot $S_0^*$, apply the product and chain rules using $\partial_{S_0} w = -\frac{2\lambda-2}{S_0}w$ and $\partial_{S_0} S_0^* = -\frac{S_0^*}{S_0}$:
 
-$$\boxed{\begin{aligned}
-\Delta_{DO} = \frac{\partial C_{DO}}{\partial S_0} &= e^{-qT}\Phi(d_1) \\
-&\quad + \frac{2\lambda - 2}{S_0}\left(\frac{H}{S_0}\right)^{2\lambda-2} C_{BS}\!\left(\frac{H^2}{S_0}, K\right) \\
-&\quad + \left(\frac{H}{S_0}\right)^{2\lambda} e^{-qT}\Phi(\widetilde{d}_1).
-\end{aligned}} \tag{26b}$$
+$$
+\begin{aligned}
+\Delta_{DO} = \frac{\partial C_{DO}}{\partial S_0}\;={}& e^{-qT}\Phi(d_1)\\
+&+ \frac{2\lambda - 2}{S_0}\left(\frac{H}{S_0}\right)^{2\lambda-2} C_{BS}\!\left(\frac{H^2}{S_0}, K\right)\\
+&+ \left(\frac{H}{S_0}\right)^{2\lambda} e^{-qT}\Phi(\widetilde d_1).
+\end{aligned}\tag{26b}
+$$
 
 **Reading the symbols:** $\widetilde d_1$ is the reflected moneyness from Equation (23). Notice that subtracting the reflected call *adds* positive delta when $\lambda \ge 1$ because $\partial_{S_0}(H^2/S_0) < 0$.
 
 Differentiating (26b) again gives **Gamma** ($\Gamma_{DO} = \partial_{S_0 S_0} C_{DO}$) and **Speed** ($\text{Speed}_{DO} = \partial_{S_0} \Gamma_{DO}$):
 
-$$\begin{aligned}
-\Gamma_{DO} &= \Gamma_{BS}(S_0, K) \\
-&\quad - \frac{(2\lambda-2)(2\lambda-1)}{S_0^2}w(S_0)C_{BS}(S_0^*, K) \\
-&\quad - \frac{4\lambda - 2}{S_0}\left(\frac{H}{S_0}\right)^{2\lambda}e^{-qT}\Phi(\widetilde{d}_1) \\
-&\quad - \left(\frac{H}{S_0}\right)^{2\lambda+2}\Gamma_{BS}(S_0^*, K).
-\end{aligned} \tag{26c}$$
+$$
+\begin{aligned}
+\Gamma_{DO} ={}&\Gamma_{BS}(S_0, K)\\
+&- \frac{(2\lambda-2)(2\lambda-1)}{S_0^2}w(S_0)C_{BS}(S_0^*, K)\\
+&- \frac{4\lambda - 2}{S_0}\left(\frac{H}{S_0}\right)^{2\lambda}e^{-qT}\Phi(\widetilde d_1)\\
+&- \left(\frac{H}{S_0}\right)^{2\lambda+2}\Gamma_{BS}(S_0^*, K).
+\end{aligned}\tag{26c}
+$$
 
 **Barrier-level sensitivity ($\partial_H C_{DO}$):** Differentiating (26a) with respect to $H$ measures the effect of changing the contractual wall, **not** spot Delta. They are distinct partial derivatives. Along the knock-out boundary $S_0 = H$, $C_{DO}(H, H) \equiv 0$ identically, so the directional derivative from the alive side ($S_0 > H$) vanishes ($\Delta_{DO}(H^+) + \partial_H C_{DO}(H^+) = 0$), yielding the one-sided limit $\partial_H C_{DO}(H^+) = -\Delta_{DO}(H^+)$.
 
@@ -962,23 +1301,41 @@ $$\begin{aligned}
 
 Volatility $\sigma$ enters both the vanilla Black–Scholes terms *and* the drift-reflection exponent $\lambda = (r-q)/\sigma^2 + 1/2$. Let $\mathcal V_{BS}(S, K) = S e^{-qT}\phi(d_1)\sqrt{T}$ denote vanilla vega. By the chain rule:
 
-$$\boxed{\begin{aligned}
-\mathcal{V}_{DO} = \frac{\partial C_{DO}}{\partial \sigma} &= \mathcal{V}_{BS}(S_0, K) \\
-&\quad - w(S_0)\mathcal{V}_{BS}(S_0^*, K) \\
-&\quad - C_{BS}(S_0^*, K)\,\frac{\partial w}{\partial \lambda}\frac{\partial \lambda}{\partial \sigma}.
-\end{aligned}} \tag{26d}$$
+$$
+\begin{aligned}
+\mathcal V_{DO}
+={}&\frac{\partial C_{DO}}{\partial\sigma}\\
+={}&\mathcal V_{BS}(S_0,K)\\
+&-w(S_0)\mathcal V_{BS}(S_0^*,K)\\
+&-C_{BS}(S_0^*,K)
+  \frac{\partial w}{\partial\lambda}
+  \frac{\partial\lambda}{\partial\sigma}.
+\end{aligned}\tag{26d}
+$$
 
 where $\partial_\lambda w = 2\ln(H/S_0)w(S_0)$ and $\partial_\sigma \lambda = -2(r-q)/\sigma^3$. **Trap:** omitting the $\partial_\sigma \lambda$ term produces wrong vegas whenever $r \ne q$.
 
 Cross-Greeks govern how delta and vega shift under joint spot–volatility–time moves—and directly explain why constant-volatility barrier prices break under skew and stochastic volatility:
 
-* **Vanna ($\partial_{S_0\sigma} C_{DO} = \partial_\sigma \Delta_{DO} = \partial_{S_0}\mathcal{V}_{DO}$):** Differentiating (26b) with respect to $\sigma$ yields vanilla vanna $\text{Vanna}_{BS}(S_0,K) = -e^{-qT}\phi(d_1)\frac{d_2}{\sigma}$ plus image vanna terms and mixed $\partial_\sigma \lambda$ derivatives:
-  $$\begin{aligned}
-  \text{Vanna}_{DO} &= \text{Vanna}_{BS}(S_0, K) + \left(\frac{H}{S_0}\right)^{2\lambda}\text{Vanna}_{BS}(S_0^*, K) \\
-  &\quad + \frac{\partial \lambda}{\partial \sigma}\Bigg[\frac{2}{S_0}w(S_0)C_{BS}(S_0^*, K) + \frac{2\lambda-2}{S_0}\frac{\partial w}{\partial \lambda}C_{BS}(S_0^*, K) \\
-  &\qquad\quad + 2\ln\!\left(\frac{H}{S_0}\right)\left(\frac{H}{S_0}\right)^{2\lambda}e^{-qT}\Phi(\widetilde{d}_1)\Bigg] \\
-  &\quad + \frac{2\lambda-2}{S_0}w(S_0)\mathcal{V}_{BS}(S_0^*, K).
-  \end{aligned} \tag{26e}$$
+* **Vanna ($\frac{\partial^2 C_{DO}}{\partial S_0 \partial \sigma} = \frac{\partial \Delta_{DO}}{\partial \sigma} = \frac{\partial \mathcal V_{DO}}{\partial S_0}$):** Differentiating (26b) with respect to $\sigma$ yields vanilla vanna $\text{Vanna}_{BS}(S_0,K) = -e^{-qT}\phi(d_1)\frac{d_2}{\sigma}$ plus image vanna terms and mixed $\partial_\sigma \lambda$ derivatives:
+  $$
+  \begin{aligned}
+  \text{Vanna}_{DO}
+  ={}&\text{Vanna}_{BS}(S_0,K)\\
+  &+\left(\frac{H}{S_0}\right)^{2\lambda}
+    \text{Vanna}_{BS}(S_0^*,K)\\
+  &+\frac{\partial\lambda}{\partial\sigma}
+    \Biggl[\frac{2}{S_0}w(S_0)C_{BS}(S_0^*,K)\\
+  &\qquad+\frac{2\lambda-2}{S_0}
+    \frac{\partial w}{\partial\lambda}C_{BS}(S_0^*,K)\\
+  &\qquad+2\ln\!\left(\frac{H}{S_0}\right)
+    \left(\frac{H}{S_0}\right)^{2\lambda}
+    e^{-qT}\Phi(\widetilde d_1)\Biggr]\\
+  &+\frac{2\lambda-2}{S_0}w(S_0)
+    \mathcal V_{BS}(S_0^*,K).
+  \end{aligned}\tag{26e}
+  $$
+  **Numerical verification note (scope-limited):** The Chapter 4 GBM down-and-out call Delta, Gamma, Vega and Vanna derivatives were compared with independently differenced values of the vanilla-minus-image price for nine parameter cases ($S_0\in\{85,100,130\}$ and $\sigma\in\{0.12,0.20,0.35\}$; $H=80$, $K=110$, $T=1$, $r=0.05$, $q=0.02$). All 36 derivative comparisons passed the script tolerances. This supports the formulas **for the stated regime $K\ge H$ and tested inputs**, not a universal proof, a complete boundary audit or production hedging certification. See `barrier_greek_regression.py` in the companion QA package.
   *Desk intuition:* Vanna measures how much your barrier delta changes when implied volatility moves. Near the wall, barrier vanna can flip sign relative to a vanilla call, causing severe delta-hedging slippage during volatility spikes.
 * **Volga / Vomma ($\frac{\partial^2 C_{DO}}{\partial \sigma^2} = \frac{\partial \mathcal V_{DO}}{\partial \sigma}$):** Differentiating (26d) with respect to $\sigma$ combines vanilla volga $\text{Volga}_{BS}(S,K) = \mathcal V_{BS}(S,K)\frac{d_1 d_2}{\sigma}$ with image volga and $\partial_{\sigma\sigma}\lambda = 6(r-q)/\sigma^4$. In smile models, the static Vanna–Volga pricing adjustment approximates smile impact via $\approx \text{Vanna}_{DO}\Delta\sigma_{\text{RR}} + \frac{1}{2}\text{Volga}_{DO}\Delta\sigma_{\text{BF}}$, though continuous barrier monitoring makes this only an approximation.
 * **Charm ($\frac{\partial \Delta_{DO}}{\partial t} = -\frac{\partial \Delta_{DO}}{\partial T}$):** Measures overnight delta bleed as maturity shortens. Near the barrier, charm spikes sharply because survival probability decays rapidly as $T \downarrow 0$ when $S_0$ hovers just above $H$.
@@ -996,11 +1353,421 @@ $$\boxed{C_{DO}(S_0) = C_{BS}(S_0, K) - \frac{K}{H}\,P_{BS}\!\left(S_0, \frac{H^
 > **Assumptions Box — Eq. (26g):** Exact static replication via a single put requires **(i)** constant volatility $\sigma$, **(ii)** zero net carry ($r = q$, so $\lambda = 1/2$), **(iii)** $K \ge H$, and **(iv)** continuous monitoring with immediate unwind at $\tau_H$.
 
 **Why this matters for Greeks and hedging:**
-1. **Exact boundary cancellation:** At $S_0 = H$ with $r = q$, put–call symmetry guarantees $C_{BS}(H, K) = \frac{K}{H}P_{BS}(H, H^2/K)$. The two vanilla legs cancel identically to zero the instant the barrier is touched.
-2. **Model-conditional Greek matching before touch:** Differentiating (26g) with respect to $S_0$, $\sigma$, or $t$ shows that $\Delta_{DO}$, $\Gamma_{DO}$, $\mathcal V_{DO}$, $\text{Vanna}_{DO}$, and $\text{Volga}_{DO}$ are *identically matched* at all times $t \le T$ before knock-out by holding $+1$ call at strike $K$ and $-\frac{K}{H}$ puts at strike $H^2/K$, then unwinding both legs upon hitting $H$.
-3. **Strict model & carry boundary:** This **particular** two-option static decomposition is derived for constant volatility $\sigma$ and zero net carry ($r=q$). For nonzero carry or more general dynamics, the formula must not be reused without a separate replication proof. More general static or semi-static hedges may require portfolios of vanillas, dynamic unwinding and model-dependent conditions; no universal continuum construction is guaranteed (Andersen–Andreasen–Eliezer [R3]).
+**1. Exact boundary cancellation:** At $S_0 = H$ with $r = q$, put–call symmetry guarantees $C_{BS}(H, K) = \frac{K}{H}P_{BS}(H, H^2/K)$. The two vanilla legs cancel identically to zero the instant the barrier is touched.
+
+**2. Model-conditional Greek matching before touch:** Differentiating (26g) with respect to $S_0$, $\sigma$, or $t$ shows that $\Delta_{DO}$, $\Gamma_{DO}$, $\mathcal V_{DO}$, $\text{Vanna}_{DO}$, and $\text{Volga}_{DO}$ are *identically matched* at all times $t \le T$ before knock-out by holding $+1$ call at strike $K$ and $-\frac{K}{H}$ puts at strike $H^2/K$, then unwinding both legs upon hitting $H$.
+
+**3. Strict model & carry boundary:** This **particular** two-option static decomposition is derived for constant volatility $\sigma$ and zero net carry ($r=q$). For nonzero carry or more general dynamics, the formula must not be reused without a separate replication proof. More general static or semi-static hedges may require portfolios of vanillas, dynamic unwinding and model-dependent conditions; no universal continuum construction is guaranteed (Andersen–Andreasen–Eliezer [R3]).
+
+## Deriving the Reiner & Rubinstein (1991) $A, B, C, D, E, F$ Building-Block Decomposition
+
+*A step-by-step, hand-holding bridge from risk-neutral expectation and the reflection principle to the canonical Reiner & Rubinstein (1991) closed-form barrier formulas.*
+
+---
+
+#### 1. Setup, Notation, and Market Dynamics
+
+Under the risk-neutral measure $\mathbb{Q}$, the underlying asset price $S_t$ follows geometric Brownian motion:
+
+$$\frac{dS_t}{S_t} = (r - q)\,dt + \sigma\,dW_t^{\mathbb{Q}}$$
+
+where:
+* $S_0 > 0$: current spot price
+* $K > 0$: strike price
+* $H > 0$: constant barrier level ($H \neq S_0$)
+* $T > 0$: time to maturity (in years)
+* $r$: continuously compounded risk-free rate
+* $q$: continuously compounded dividend yield (or foreign risk-free rate)
+* $\sigma > 0$: constant volatility
+* $R \ge 0$: fixed cash rebate paid if a knock-out option is knocked out (paid immediately at the hitting time $\tau_H$) or if a knock-in option never activates (paid at maturity $T$).
+
+#### Binary Direction Flags ($\phi$ and $\eta$)
+
+To collapse all 8 standard barrier contracts (and 16 strike/rebate cases) into a single algebraic system, Reiner & Rubinstein introduce two sign indicators:
+
+1. **Payoff-type indicator ($\phi$):**
+   $$\phi = \begin{cases} +1 & \text{for a Call } \big(\text{payoff } \max(S_T - K, 0)\big) \\ -1 & \text{for a Put } \big(\text{payoff } \max(K - S_T, 0)\big) \end{cases}$$
+   Notice that for both calls and puts, the intrinsic payoff at maturity can be written uniformly as:
+   $$\text{Payoff}(S_T) = \phi(S_T - K)\,\mathbf{1}_{\{\phi S_T > \phi K\}}$$
+   *Check:* If $\phi = +1$, $\mathbf{1}_{\{S_T > K\}}$ activates and the payout is $+(S_T - K)$. If $\phi = -1$, $\mathbf{1}_{\{-S_T > -K\}} = \mathbf{1}_{\{S_T < K\}}$ activates and the payout is $-(S_T - K) = K - S_T$.
+
+2. **Barrier-location indicator ($\eta$):**
+   $$\eta = \begin{cases} +1 & \text{for a Down barrier } (S_0 > H \text{, path approaches } H \text{ from above}) \\ -1 & \text{for an Up barrier } (S_0 < H \text{, path approaches } H \text{ from below}) \end{cases}$$
+
+#### Running Extrema and First-Passage Time
+
+Define the running minimum $m_T$, running maximum $M_T$, and first-passage time $\tau_H$:
+
+$$m_T = \min_{0 \le t \le T} S_t, \qquad M_T = \max_{0 \le t \le T} S_t, \qquad \tau_H = \inf\{t \ge 0 : S_t = H\}$$
+
+* When $\eta = +1$ (**Down** barrier, $S_0 > H$), the barrier is breached if and only if $m_T \le H$ (equivalently $\tau_H \le T$).
+* When $\eta = -1$ (**Up** barrier, $S_0 < H$), the barrier is breached if and only if $M_T \ge H$ (equivalently $\tau_H \le T$).
+
+#### Drift Parameters ($\mu$ and $\tilde{\lambda}$)
+
+Applying Itô's lemma to $X_t = \ln(S_t / S_0)$ gives:
+
+$$X_t = \ln\left(\frac{S_t}{S_0}\right) = \left(r - q - \frac{1}{2}\sigma^2\right)t + \sigma W_t^{\mathbb{Q}}$$
+
+Define the normalized log-drift $\mu$ (and its shifted counterpart $\lambda$):
+
+$$\mu = \frac{r - q - \frac{1}{2}\sigma^2}{\sigma^2}, \qquad \lambda = \mu + 1 = \frac{r - q + \frac{1}{2}\sigma^2}{\sigma^2}$$
+
+For the immediate-rebate block $F$, define the discounting root $\tilde{\lambda}$:
+
+$$\tilde{\lambda} = \sqrt{\mu^2 + \frac{2r}{\sigma^2}}$$
+
+*(Note: When $r = 0$, $\tilde{\lambda} = |\mu|$. We write $\tilde{\lambda}$ with a tilde to distinguish it cleanly from $\lambda = \mu + 1$.)*
+
+#### Standard Distance Parameters ($x_1, x_2, y_1, y_2, z$)
+
+Define the five standardized normal arguments:
+
+$$x_1 = \frac{\ln(S_0/K)}{\sigma\sqrt{T}} + (1 + \mu)\sigma\sqrt{T}, \qquad x_2 = \frac{\ln(S_0/H)}{\sigma\sqrt{T}} + (1 + \mu)\sigma\sqrt{T}$$
+
+$$y_1 = \frac{\ln(H^2/(S_0 K))}{\sigma\sqrt{T}} + (1 + \mu)\sigma\sqrt{T}, \qquad y_2 = \frac{\ln(H/S_0)}{\sigma\sqrt{T}} + (1 + \mu)\sigma\sqrt{T}$$
+
+$$z = \frac{\ln(H/S_0)}{\sigma\sqrt{T}} + \tilde{\lambda}\sigma\sqrt{T}$$
+
+Notice the exact symmetry between the $x$-variables and the $y$-variables:
+* Replacing $S_0$ with the **reflected spot** $S_0^* = H^2/S_0$ inside $x_1$ produces $y_1$:
+  $$\frac{\ln(S_0^*/K)}{\sigma\sqrt{T}} + (1+\mu)\sigma\sqrt{T} = \frac{\ln(H^2/(S_0 K))}{\sigma\sqrt{T}} + (1+\mu)\sigma\sqrt{T} = y_1$$
+* Replacing $S_0$ with $S_0^* = H^2/S_0$ inside $x_2$ produces $y_2$:
+  $$\frac{\ln(S_0^*/H)}{\sigma\sqrt{T}} + (1+\mu)\sigma\sqrt{T} = \frac{\ln((H^2/S_0)/H)}{\sigma\sqrt{T}} + (1+\mu)\sigma\sqrt{T} = \frac{\ln(H/S_0)}{\sigma\sqrt{T}} + (1+\mu)\sigma\sqrt{T} = y_2$$
+
+---
+
+### 2. Step-by-Step Derivation of the Six Building Blocks ($A, B, C, D, E, F$)
+
+Every European barrier option reduces to linear combinations of six discounted expectations. Let us derive each block from scratch.
+
+---
+
+#### Step 1: Deriving Block $A$ (Standard Black–Scholes Vanilla Expectation)
+
+**Definition:** Block $A$ is the discounted expected payoff of a vanilla option truncated at the strike $K$, ignoring any barrier:
+
+$$A = \mathbb{E}^{\mathbb{Q}}\!\left[e^{-rT}\,\phi(S_T - K)\,\mathbf{1}_{\{\phi S_T > \phi K\}}\right]$$
+
+**Derivation:**
+1. Split the expectation into an asset-or-nothing leg and a cash-or-nothing leg:
+   $$A = \phi e^{-rT}\mathbb{E}^{\mathbb{Q}}\!\left[S_T\,\mathbf{1}_{\{\phi S_T > \phi K\}}\right] - \phi K e^{-rT}\,\mathbb{Q}(\phi S_T > \phi K)$$
+
+2. Write $S_T = S_0 \exp\!\left((r - q - \frac{1}{2}\sigma^2)T + \sigma\sqrt{T}\,Z\right)$ where $Z \sim \mathcal{N}(0, 1)$ under $\mathbb{Q}$. The event $\{\phi S_T > \phi K\}$ is equivalent to:
+   $$\phi \ln\left(\frac{S_T}{K}\right) > 0 \iff \phi\left[\ln\left(\frac{S_0}{K}\right) + \mu\sigma^2 T + \sigma\sqrt{T}\,Z\right] > 0$$
+   Dividing by $\sigma\sqrt{T} > 0$:
+   $$\phi Z > -\phi\left(\frac{\ln(S_0/K)}{\sigma\sqrt{T}} + \mu\sigma\sqrt{T}\right) = -\phi(x_1 - \sigma\sqrt{T})$$
+   Since $-Z \sim \mathcal{N}(0,1)$ and $\phi \in \{+1, -1\}$, the probability of this event is:
+   $$\mathbb{Q}(\phi S_T > \phi K) = \mathbb{Q}\big(-\phi Z < \phi(x_1 - \sigma\sqrt{T})\big) = \Phi(\phi x_1 - \phi\sigma\sqrt{T})$$
+
+3. For the first leg, change from $\mathbb{Q}$ to the share measure $\mathbb{Q}^S$ using the Radon–Nikodym derivative $\frac{d\mathbb{Q}^S}{d\mathbb{Q}} = \frac{S_T}{S_0 e^{(r-q)T}} = \exp\!\left(-\frac{1}{2}\sigma^2 T + \sigma\sqrt{T}\,Z\right)$. By Girsanov's theorem, $Z^S = Z - \sigma\sqrt{T}$ is standard normal under $\mathbb{Q}^S$, shifting the mean of $Z$ by $+\sigma\sqrt{T}$:
+   $$e^{-rT}\mathbb{E}^{\mathbb{Q}}\!\left[S_T\,\mathbf{1}_{\{\phi S_T > \phi K\}}\right] = S_0 e^{-qT}\,\mathbb{Q}^S(\phi S_T > \phi K) = S_0 e^{-qT}\Phi(\phi x_1)$$
+
+4. Combining both legs gives **Block $A$**:
+   $$\boxed{A = \phi S_0 e^{-qT}\Phi(\phi x_1) - \phi K e^{-rT}\Phi(\phi x_1 - \phi\sigma\sqrt{T})}$$
+
+---
+
+#### Step 2: Deriving Block $B$ (Vanilla Payoff Truncated at the Barrier $H$)
+
+**Definition:** Block $B$ has the exact same payout $\phi(S_T - K)$, **but** the indicator is triggered when $S_T$ finishes beyond the barrier $H$ instead of $K$:
+
+$$B = \mathbb{E}^{\mathbb{Q}}\!\left[e^{-rT}\,\phi(S_T - K)\,\mathbf{1}_{\{\phi S_T > \phi H\}}\right]$$
+
+**Derivation:**
+1. Notice that the payoff function $\phi(S_T - K)$ still uses $K$, while the indicator event $\{\phi S_T > \phi H\}$ replaces $K$ with $H$.
+2. Repeating Step 1 with $H$ inside the indicator simply replaces $x_1 = \frac{\ln(S_0/K)}{\sigma\sqrt{T}} + (1+\mu)\sigma\sqrt{T}$ with $x_2 = \frac{\ln(S_0/H)}{\sigma\sqrt{T}} + (1+\mu)\sigma\sqrt{T}$, while keeping the multiplier $K$ in front of the second term:
+   $$\boxed{B = \phi S_0 e^{-qT}\Phi(\phi x_2) - \phi K e^{-rT}\Phi(\phi x_2 - \phi\sigma\sqrt{T})}$$
+
+---
+
+#### Step 3: Deriving Block $C$ (Reflected Joint Path-and-Terminal Expectation at Strike $K$)
+
+**Definition:** Block $C$ is the discounted expected payoff $\phi(S_T - K)$ over paths that **both** hit the barrier during $[0,T]$ **and** finish beyond $K$ at maturity:
+
+$$C = \mathbb{E}^{\mathbb{Q}}\!\left[e^{-rT}\,\phi(S_T - K)\,\mathbf{1}_{\{\text{hit } H\}}\,\mathbf{1}_{\{\phi S_T > \phi K\}}\right]$$
+
+where $\{\text{hit } H\}$ means $\{m_T \le H\}$ when $\eta = +1$ (down barrier) and $\{M_T \ge H\}$ when $\eta = -1$ (up barrier).
+
+**Derivation via Girsanov's Theorem and the Reflection Principle:**
+
+1. **Transform to arithmetic Brownian motion:**
+   Let $X_t = \ln(S_t/S_0) = \mu\sigma^2 t + \sigma W_t^{\mathbb{Q}}$, and define the log-barrier $b = \ln(H/S_0)$ and log-strike $k = \ln(K/S_0)$.
+   * When $\eta = +1$ ($S_0 > H$), $b < 0$, and $\{m_T \le H\} = \{\min_{0 \le t \le T} X_t \le b\}$.
+   * When $\eta = -1$ ($S_0 < H$), $b > 0$, and $\{M_T \ge H\} = \{\max_{0 \le t \le T} X_t \ge b\}$.
+   In both cases, $\eta b = -|b| < 0$, and hitting the barrier is equivalent to $\{\min_{0 \le t \le T} (\eta X_t) \le \eta b\}$.
+
+2. **Remove the drift via Girsanov's theorem:**
+   Define a driftless measure $\mathbb{Q}^0$ under which $\widetilde{W}_t = W_t^{\mathbb{Q}} + \mu\sigma t$ is a standard Brownian motion, so $X_t = \sigma \widetilde{W}_t$. The Radon–Nikodym derivative is:
+   $$\frac{d\mathbb{Q}}{d\mathbb{Q}^0}\Bigg|_{\mathcal{F}_T} = \exp\!\left(\mu\sigma \widetilde{W}_T - \frac{1}{2}\mu^2\sigma^2 T\right) = \exp\!\left(\mu X_T - \frac{1}{2}\mu^2\sigma^2 T\right)$$
+   Therefore, for any indicator event $\mathcal{E}$:
+   $$\mathbb{E}^{\mathbb{Q}}[\mathbf{1}_{\mathcal{E}}] = \mathbb{E}^{\mathbb{Q}^0}\!\left[\exp\!\left(\mu X_T - \frac{1}{2}\mu^2\sigma^2 T\right)\mathbf{1}_{\mathcal{E}}\right]$$
+
+3. **Apply the Reflection Principle to the driftless Brownian motion $X_t = \sigma\widetilde{W}_t$:**
+   Suppose a path of $X_t$ starts at $X_0 = 0$, hits the level $b$ at some stopping time $\tau_b \le T$, and ends at $X_T$. Define the **reflected path** $X_t^*$:
+   $$X_t^* = \begin{cases} X_t & \text{if } t \le \tau_b \\ 2b - X_t & \text{if } t > \tau_b \end{cases}$$
+   By the strong Markov property and symmetry of driftless Brownian motion around zero, $X_t^*$ has the **exact same law** under $\mathbb{Q}^0$ as $X_t$, and hits $b$ at the exact same stopping time $\tau_b$.
+   * At maturity $T$, the terminal values are related by $X_T = 2b - X_T^*$.
+   * In terms of asset prices, since $b = \ln(H/S_0)$:
+     $$S_T = S_0 e^{X_T} = S_0 e^{2b - X_T^*} = S_0 \left(\frac{H}{S_0}\right)^2 e^{-X_T^*} = \frac{H^2}{S_0} e^{-X_T^*}$$
+   * **Crucial geometric property:** Because $X_t^*$ starts at $0$ and $X_T^* = 2b - X_T$, whenever $X_T^*$ finishes on the far side of $b$ (i.e., $\eta X_T^* \le \eta b$, meaning $X_T^*$ crossed $b$ at least once), the hitting condition $\{\tau_b \le T\}$ is **automatically satisfied** by continuity of Brownian paths!
+
+4. **Check the terminal condition for $X_T^*$:**
+   In Reiner & Rubinstein's canonical regime where $C$ is used (e.g., $K > H$ for a down-and-in call, or $K < H$ for an up-and-in put), we have $\eta k \ge \eta b$, meaning the strike $K$ lies on the non-knockout side of the barrier $H$.
+   Under reflection $X_T = 2b - X_T^*$, the event $\{\eta X_T > \eta k\}$ becomes:
+   $$\eta(2b - X_T^*) > \eta k \iff \eta X_T^* < \eta(2b - k)$$
+   Since $\eta(2b - k) \le \eta b$, any path satisfying $\eta X_T^* < \eta(2b - k)$ has automatically crossed $b$, so the joint event $\{\text{hit } b, \eta X_T > \eta k\}$ maps bijectively onto the single terminal event $\{\eta X_T^* < \eta(2b - k)\}$!
+
+5. **Evaluate the cash-or-nothing and asset-or-nothing integrals under $\mathbb{Q}^0$:**
+   Substitute $X_T = 2b - X_T^*$ into the Girsanov density:
+   $$\exp\!\left(\mu X_T - \frac{1}{2}\mu^2\sigma^2 T\right) = \exp\!\left(\mu(2b - X_T^*) - \frac{1}{2}\mu^2\sigma^2 T\right) = e^{2\mu b} \exp\!\left(-\mu X_T^* - \frac{1}{2}\mu^2\sigma^2 T\right)$$
+   Notice that $e^{2\mu b} = \left(e^b\right)^{2\mu} = \left(\frac{H}{S_0}\right)^{2\mu}$!
+   Meanwhile, $\exp\!\left(-\mu X_T^* - \frac{1}{2}\mu^2\sigma^2 T\right)$ is the Radon–Nikodym derivative that shifts the drift of $X_T^*$ back to $-\mu\sigma^2 T$. Under this measure, $X_T^* = -\mu\sigma^2 T + \sigma\sqrt{T}\,Z$ with $Z \sim \mathcal{N}(0,1)$.
+   * **Cash-or-nothing leg:**
+     $$\begin{aligned}
+     \mathbb{Q}(\text{hit } H, \eta X_T > \eta k) &= \left(\frac{H}{S_0}\right)^{2\mu} \mathbb{Q}\!\left(\eta\big(-\mu\sigma^2 T + \sigma\sqrt{T}\,Z\big) < \eta(2b - k)\right) \\
+     &= \left(\frac{H}{S_0}\right)^{2\mu} \mathbb{Q}\!\left(\eta Z < \eta\left(\frac{2b - k}{\sigma\sqrt{T}} + \mu\sigma\sqrt{T}\right)\right)
+     \end{aligned}$$
+     Since $2b - k = 2\ln(H/S_0) - \ln(K/S_0) = \ln\!\left(\frac{H^2}{S_0 K}\right)$, the argument inside $\Phi$ is precisely $\eta(y_1 - \sigma\sqrt{T}) = \eta y_1 - \eta\sigma\sqrt{T}$:
+     $$\mathbb{Q}(\text{hit } H, \eta X_T > \eta k) = \left(\frac{H}{S_0}\right)^{2\mu}\Phi(\eta y_1 - \eta\sigma\sqrt{T})$$
+
+   * **Asset-or-nothing leg:**
+     Multiply by $S_T = S_0 e^{X_T} = S_0 e^{2b - X_T^*}$:
+     $$S_T \exp\!\left(\mu X_T - \frac{1}{2}\mu^2\sigma^2 T\right) = S_0 e^{2(\mu+1)b} \exp\!\left(-(\mu+1)X_T^* - \frac{1}{2}\mu^2\sigma^2 T\right)$$
+     Note that $e^{2(\mu+1)b} = \left(\frac{H}{S_0}\right)^{2(\mu+1)}$, and completing the square in the exponent:
+     $$-(\mu+1)X_T^* - \frac{1}{2}\mu^2\sigma^2 T = (r - q)T + \left[-(\mu+1)X_T^* - \frac{1}{2}(\mu+1)^2\sigma^2 T\right]$$
+     Under the measure where $X_T^* = -(\mu+1)\sigma^2 T + \sigma\sqrt{T}\,Z$, the condition $\eta X_T^* < \eta(2b - k)$ evaluates to:
+     $$\eta Z < \eta\left(\frac{2b - k}{\sigma\sqrt{T}} + (\mu+1)\sigma\sqrt{T}\right) = \eta y_1$$
+     Discounting by $e^{-rT}$ cancels $e^{rT}$, leaving $S_0 e^{-qT}\left(\frac{H}{S_0}\right)^{2(\mu+1)}\Phi(\eta y_1)$.
+
+6. Multiplying by $\phi$ and subtracting the cash leg from the asset leg gives **Block $C$**:
+   $$\boxed{C = \phi S_0 e^{-qT}\left(\frac{H}{S_0}\right)^{2(\mu+1)}\Phi(\eta y_1) - \phi K e^{-rT}\left(\frac{H}{S_0}\right)^{2\mu}\Phi(\eta y_1 - \eta\sigma\sqrt{T})}$$
+
+---
+
+#### Step 4: Deriving Block $D$ (Reflected Joint Path-and-Terminal Expectation Truncated at $H$)
+
+**Definition:** Block $D$ is identical to Block $C$, **except** the terminal indicator truncates at the barrier $H$ instead of the strike $K$:
+
+$$D = \mathbb{E}^{\mathbb{Q}}\!\left[e^{-rT}\,\phi(S_T - K)\,\mathbf{1}_{\{\text{hit } H\}}\,\mathbf{1}_{\{\phi S_T > \phi H\}}\right]$$
+
+**Derivation:**
+1. Replacing $K$ with $H$ inside the terminal indicator replaces $k = \ln(K/S_0)$ with $b = \ln(H/S_0)$ inside the reflection bound $2b - k$:
+   $$2b - b = b = \ln\left(\frac{H}{S_0}\right)$$
+2. Substituting $\ln(H/S_0)$ in place of $\ln(H^2/(S_0 K))$ changes $y_1$ directly into $y_2 = \frac{\ln(H/S_0)}{\sigma\sqrt{T}} + (1+\mu)\sigma\sqrt{T}$, while the payout multiplier $K$ remains unchanged:
+   $$\boxed{D = \phi S_0 e^{-qT}\left(\frac{H}{S_0}\right)^{2(\mu+1)}\Phi(\eta y_2) - \phi K e^{-rT}\left(\frac{H}{S_0}\right)^{2\mu}\Phi(\eta y_2 - \eta\sigma\sqrt{T})}$$
+
+---
+
+#### Step 5: Deriving Block $E$ (Rebate Paid at Maturity $T$ if Barrier is Not Hit)
+
+**Definition:** For a knock-in option that fails to knock in ($\tau_H > T$), a rebate $R$ is paid at maturity $T$:
+
+$$E = R e^{-rT}\,\mathbb{Q}(\text{never hit } H \text{ during } [0,T])$$
+
+**Derivation:**
+1. By complementation:
+   $$\mathbb{Q}(\text{never hit } H) = \mathbb{Q}(\eta X_T > \eta b) - \mathbb{Q}(\text{hit } H \text{ and } \eta X_T > \eta b)$$
+   *(Why? Because any path ending on the knockout side $\eta X_T \le \eta b$ definitely hit $H$, so paths that never hit $H$ must end at $\eta X_T > \eta b$, minus those that dipped across $H$ and returned to $\eta X_T > \eta b$.)*
+2. From Step 1 (with $K \to H$, so $x_1 \to x_2$):
+   $$\mathbb{Q}(\eta X_T > \eta b) = \Phi(\eta x_2 - \eta\sigma\sqrt{T})$$
+3. From Step 3 (with $K \to H$, so $y_1 \to y_2$):
+   $$\mathbb{Q}(\text{hit } H \text{ and } \eta X_T > \eta b) = \left(\frac{H}{S_0}\right)^{2\mu}\Phi(\eta y_2 - \eta\sigma\sqrt{T})$$
+4. Subtracting and multiplying by $R e^{-rT}$ yields **Block $E$**:
+   $$\boxed{E = R e^{-rT}\left[\Phi(\eta x_2 - \eta\sigma\sqrt{T}) - \left(\frac{H}{S_0}\right)^{2\mu}\Phi(\eta y_2 - \eta\sigma\sqrt{T})\right]}$$
+
+---
+
+#### Step 6: Deriving Block $F$ (Rebate Paid Immediately at First-Passage Time $\tau_H$)
+
+**Definition:** For a knock-out option, if the barrier is hit at $\tau_H \le T$, the rebate $R$ is paid **immediately at $\tau_H$**:
+
+$$F = R\,\mathbb{E}^{\mathbb{Q}}\!\left[e^{-r\tau_H}\,\mathbf{1}_{\{\tau_H \le T\}}\right]$$
+
+**Derivation via Exponential Martingale & First-Passage Density:**
+1. For a drifted Brownian motion $X_t = \mu\sigma^2 t + \sigma W_t^{\mathbb{Q}}$ starting at $0$ and hitting $b = \ln(H/S_0)$, the joint density of the first-passage time $\tau_H$ under $\mathbb{Q}$ is the inverse Gaussian density:
+   $$f_{\tau_H}^{\mathbb{Q}}(t) = \frac{|b|}{\sigma\sqrt{2\pi t^3}} \exp\!\left(-\frac{(b - \mu\sigma^2 t)^2}{2\sigma^2 t}\right), \qquad t > 0$$
+2. Multiply by $e^{-rt}$ and complete the square inside the exponent using $\tilde{\lambda} = \sqrt{\mu^2 + 2r/\sigma^2}$ (so $\tilde{\lambda}^2\sigma^2 = \mu^2\sigma^2 + 2r$):
+   $$\begin{aligned}
+   -rt - \frac{(b - \mu\sigma^2 t)^2}{2\sigma^2 t} &= -rt - \frac{b^2}{2\sigma^2 t} + \mu b - \frac{1}{2}\mu^2\sigma^2 t \\
+   &= \mu b - \frac{b^2 + \tilde{\lambda}^2\sigma^4 t^2}{2\sigma^2 t} \\
+   &= (\mu \pm \tilde{\lambda})b - \frac{(b \pm \tilde{\lambda}\sigma^2 t)^2}{2\sigma^2 t}
+   \end{aligned}$$
+3. Integrating $\int_0^T e^{-rt} f_{\tau_H}^{\mathbb{Q}}(t)\,dt$ factors cleanly into two standard inverse-Gaussian cumulative distribution terms—corresponding to drifted Brownian motions with effective drifts $\pm\tilde{\lambda}\sigma^2$—which evaluate via the hitting-time CDF identity (using $\eta b = -|b| < 0$ and $z = \frac{b}{\sigma\sqrt{T}} + \tilde{\lambda}\sigma\sqrt{T}$) to two symmetric terms:
+   $$\boxed{F = R\left[\left(\frac{H}{S_0}\right)^{\mu + \tilde{\lambda}}\Phi(\eta z) + \left(\frac{H}{S_0}\right)^{\mu - \tilde{\lambda}}\Phi(\eta z - 2\eta\tilde{\lambda}\sigma\sqrt{T})\right]}$$
+
+---
+
+### 3. How to Assemble All 8 Standard Barrier Options (and All 16 Strike Regimes)
+
+Why do the formulas change depending on whether **$K > H$** or **$K \le H$**? Because the payoff region $\{\phi S_T > \phi K\}$ and the barrier region $\{\text{hit } H\}$ overlap differently in the two strike regimes.
+
+Let us derive each pair step-by-step using set decomposition and **In–Out Parity**:
+
+$$V_{\text{in}} + V_{\text{out}} = V_{\text{vanilla}} + \text{Rebate}_{\text{in}} + \text{Rebate}_{\text{out}} = A + E + F$$
+
+---
+
+#### Group 1: Down-and-In & Down-and-Out Calls ($S_0 > H \implies \eta = +1$, Call $\implies \phi = +1$)
+
+The payoff is $(S_T - K)^+$ (active when $S_T > K$), and the barrier is breached when $m_T \le H$.
+
+##### Case 1A: $K > H$ (Strike is above the Down Barrier)
+* **Down-and-In Call ($C_{\text{DI}}$):**
+  We need the discounted expectation over $\{m_T \le H \text{ and } S_T > K\}$. Since $K > H$, this is directly the reflected expectation at $K$, plus the maturity rebate $E$ if $m_T > H$:
+  $$C_{\text{DI}} = C + E \qquad (\eta = +1,\; \phi = +1)$$
+* **Down-and-Out Call ($C_{\text{DO}}$):**
+  By In–Out Parity ($C_{\text{DO}} = A - C_{\text{DI}} + E + F$):
+  $$C_{\text{DO}} = A - C + F \qquad (\eta = +1,\; \phi = +1)$$
+
+##### Case 1B: $K \le H$ (Strike is at or below the Down Barrier)
+* **Down-and-In Call ($C_{\text{DI}}$):**
+  Split the terminal payoff region $\{S_T > K\}$ at the barrier level $H$ into two disjoint intervals:
+  $$\{m_T \le H,\; S_T > K\} = \underbrace{\{m_T \le H,\; S_T > H\}}_{\text{Interval 1}} \;\cup\; \underbrace{\{m_T \le H,\; K < S_T \le H\}}_{\text{Interval 2}}$$
+  * **Interval 1 ($\{m_T \le H, S_T > H\}$):** By definition (Step 4 with $\eta = +1, \phi = +1$), the discounted expected payoff $(S_T - K)$ over this event is **$D$**.
+  * **Interval 2 ($\{m_T \le H, K < S_T \le H\}$):** Because $S_0 > H$ and the path ends at $S_T \le H$, by continuity the path **must** have crossed $H$ ($m_T \le H$ is redundant!). Thus:
+    $$\{m_T \le H,\; K < S_T \le H\} = \{K < S_T \le H\} = \{S_T > K\} \setminus \{S_T > H\}$$
+    Taking the discounted expectation of $(S_T - K)$ gives **$A - B$**.
+  * Adding Interval 1, Interval 2, and the maturity rebate $E$:
+    $$C_{\text{DI}} = A - B + D + E \qquad (\eta = +1,\; \phi = +1)$$
+* **Down-and-Out Call ($C_{\text{DO}}$):**
+  By In–Out Parity ($C_{\text{DO}} = A - (A - B + D) + F$), the $A$ terms cancel:
+  $$C_{\text{DO}} = B - D + F \qquad (\eta = +1,\; \phi = +1)$$
+  *(Intuition: A down-and-out call with $K \le H$ can only pay off if $S_T > H$ without ever touching $H$—which is the unconstrained payoff above $H$ ($B$) minus paths ending above $H$ that dipped to $H$ ($D$)!)*
+
+---
+
+#### Group 2: Up-and-In & Up-and-Out Calls ($S_0 < H \implies \eta = -1$, Call $\implies \phi = +1$)
+
+The payoff is $(S_T - K)^+$ ($S_T > K$), and the barrier is breached when $M_T \ge H$.
+
+##### Case 2A: $K > H$ (Strike is above the Up Barrier)
+* **Up-and-In Call ($C_{\text{UI}}$):**
+  Since $S_0 < H < K$, **every** path that reaches $S_T > K$ at maturity must have crossed $H$ along the way! Therefore, $\{M_T \ge H, S_T > K\} = \{S_T > K\}$, which is simply the vanilla call $A$ plus the maturity rebate $E$:
+  $$C_{\text{UI}} = A + E \qquad (\eta = -1,\; \phi = +1)$$
+* **Up-and-Out Call ($C_{\text{UO}}$):**
+  Since $S_0 < H < K$, it is impossible to finish in-the-money ($S_T > K$) without first hitting $H$ and knocking out! Thus the option value is purely the immediate rebate $F$:
+  $$C_{\text{UO}} = A - A + F = F \qquad (\eta = -1,\; \phi = +1)$$
+
+##### Case 2B: $K \le H$ (Strike is at or below the Up Barrier)
+* **Up-and-In Call ($C_{\text{UI}}$):**
+  Split $\{M_T \ge H, S_T > K\}$ at $H$:
+  $$\{M_T \ge H,\; S_T > K\} = \underbrace{\{M_T \ge H,\; S_T \ge H\}}_{\text{Interval 1}} \;\cup\; \underbrace{\{M_T \ge H,\; K < S_T < H\}}_{\text{Interval 2}}$$
+  * **Interval 1:** Since $S_0 < H$ and $S_T \ge H$, $M_T \ge H$ is automatic, so $\{M_T \ge H, S_T \ge H\} = \{S_T \ge H\}$, giving **$B$** (as $\{S_T = H\}$ has zero probability under continuous GBM).
+  * **Interval 2:** Paths starting below $H$, hitting $H$, and returning below $H$ to finish above $K$ satisfy $\{M_T \ge H, S_T > K\} \setminus \{M_T \ge H, S_T \ge H\}$, which equals **$C - D$** (with $\eta = -1, \phi = +1$).
+  * Summing both intervals plus $E$:
+    $$C_{\text{UI}} = B + C - D + E \qquad (\eta = -1,\; \phi = +1)$$
+* **Up-and-Out Call ($C_{\text{UO}}$):**
+  By In–Out Parity ($C_{\text{UO}} = A - C_{\text{UI}} + E + F$):
+  $$C_{\text{UO}} = A - B - C + D + F \qquad (\eta = -1,\; \phi = +1)$$
+
+---
+
+#### Group 3: Down-and-In & Down-and-Out Puts ($S_0 > H \implies \eta = +1$, Put $\implies \phi = -1$)
+
+The payoff is $(K - S_T)^+$ ($S_T < K$), and the barrier is breached when $m_T \le H$.
+
+##### Case 3A: $K > H$ (Strike is above the Down Barrier)
+* **Down-and-In Put ($P_{\text{DI}}$):**
+  Split $\{m_T \le H, S_T < K\}$ at $H$:
+  $$\{m_T \le H,\; S_T < K\} = \underbrace{\{m_T \le H,\; S_T \le H\}}_{\text{Interval 1}} \;\cup\; \underbrace{\{m_T \le H,\; H < S_T < K\}}_{\text{Interval 2}}$$
+  * **Interval 1:** Since $S_0 > H$ and $S_T \le H$, $m_T \le H$ is automatic, so $\{m_T \le H, S_T \le H\} = \{S_T \le H\}$, giving **$B$** (with $\phi = -1$).
+  * **Interval 2:** Paths starting above $H$, dipping to $H$, and rebounding into $(H, K)$ equal $\{m_T \le H, S_T < K\} \setminus \{m_T \le H, S_T \le H\} = \mathbf{C - D}$ (with $\eta = +1, \phi = -1$).
+  * Adding $E$:
+    $$P_{\text{DI}} = B + C - D + E \qquad (\eta = +1,\; \phi = -1)$$
+* **Down-and-Out Put ($P_{\text{DO}}$):**
+  By In–Out Parity ($P_{\text{DO}} = A - P_{\text{DI}} + E + F$):
+  $$P_{\text{DO}} = A - B - C + D + F \qquad (\eta = +1,\; \phi = -1)$$
+
+##### Case 3B: $K \le H$ (Strike is at or below the Down Barrier)
+* **Down-and-In Put ($P_{\text{DI}}$):**
+  Since $S_0 > H \ge K$, **every** path ending at $S_T < K$ must have crossed $H$ along the way! Thus $\{m_T \le H, S_T < K\} = \{S_T < K\}$:
+  $$P_{\text{DI}} = A + E \qquad (\eta = +1,\; \phi = -1)$$
+* **Down-and-Out Put ($P_{\text{DO}}$):**
+  A down-and-out put with $K \le H$ is knocked out before it can ever reach the in-the-money region $S_T < K$:
+  $$P_{\text{DO}} = F \qquad (\eta = +1,\; \phi = -1)$$
+
+---
+
+#### Group 4: Up-and-In & Up-and-Out Puts ($S_0 < H \implies \eta = -1$, Put $\implies \phi = -1$)
+
+The payoff is $(K - S_T)^+$ ($S_T < K$), and the barrier is breached when $M_T \ge H$.
+
+##### Case 4A: $K > H$ (Strike is above the Up Barrier)
+* **Up-and-In Put ($P_{\text{UI}}$):**
+  Split $\{M_T \ge H, S_T < K\}$ at $H$:
+  $$\{M_T \ge H,\; S_T < K\} = \underbrace{\{M_T \ge H,\; S_T < H\}}_{\text{Interval 1}} \;\cup\; \underbrace{\{M_T \ge H,\; H \le S_T < K\}}_{\text{Interval 2}}$$
+  * **Interval 1:** By Step 4 (with $\eta = -1, \phi = -1$), $\{M_T \ge H, S_T < H\}$ evaluates to **$D$**.
+  * **Interval 2:** Since $S_0 < H$ and $S_T \ge H$, $M_T \ge H$ is automatic! So $\{M_T \ge H, H \le S_T < K\} = \{S_T < K\} \setminus \{S_T < H\} = \mathbf{A - B}$ (with $\phi = -1$).
+  * Adding $E$:
+    $$P_{\text{UI}} = A - B + D + E \qquad (\eta = -1,\; \phi = -1)$$
+* **Up-and-Out Put ($P_{\text{UO}}$):**
+  By In–Out Parity ($P_{\text{UO}} = A - P_{\text{UI}} + E + F$):
+  $$P_{\text{UO}} = B - D + F \qquad (\eta = -1,\; \phi = -1)$$
+
+##### Case 4B: $K \le H$ (Strike is at or below the Up Barrier)
+* **Up-and-In Put ($P_{\text{UI}}$):**
+  Here $K \le H$, so $\{M_T \ge H, S_T < K\}$ is directly the single reflected block $C$ plus $E$:
+  $$P_{\text{UI}} = C + E \qquad (\eta = -1,\; \phi = -1)$$
+* **Up-and-Out Put ($P_{\text{UO}}$):**
+  By In–Out Parity ($P_{\text{UO}} = A - C + F$):
+  $$P_{\text{UO}} = A - C + F \qquad (\eta = -1,\; \phi = -1)$$
+
+---
+
+### 4. Complete Master Lookup Table (All 8 Standard Types × 2 Strike Regimes)
+
+| Contract Type | $\phi$ | $\eta$ | Regime $K > H$ | Regime $K \le H$ |
+| :--- | :---: | :---: | :--- | :--- |
+| **Down-and-In Call ($C_{\text{DI}}$)** | $+1$ | $+1$ | $C + E$ | $A - B + D + E$ |
+| **Down-and-Out Call ($C_{\text{DO}}$)** | $+1$ | $+1$ | $A - C + F$ | $B - D + F$ |
+| **Up-and-In Call ($C_{\text{UI}}$)** | $+1$ | $-1$ | $A + E$ | $B + C - D + E$ |
+| **Up-and-Out Call ($C_{\text{UO}}$)** | $+1$ | $-1$ | $F$ | $A - B - C + D + F$ |
+| **Down-and-In Put ($P_{\text{DI}}$)** | $-1$ | $+1$ | $B + C - D + E$ | $A + E$ |
+| **Down-and-Out Put ($P_{\text{DO}}$)** | $-1$ | $+1$ | $A - B - C + D + F$ | $F$ |
+| **Up-and-In Put ($P_{\text{UI}}$)** | $-1$ | $-1$ | $A - B + D + E$ | $C + E$ |
+| **Up-and-Out Put ($P_{\text{UO}}$)** | $-1$ | $-1$ | $B - D + F$ | $A - C + F$ |
+
+*(Boundary continuity check: At the exact boundary $K = H$, $x_1 = x_2$ and $y_1 = y_2$, so $A = B$ and $C = D$; every pair of adjacent regime formulas matches continuously.)*
+
+#### Quick Algebraic Equivalence Check with Vanilla-Plus-Image Form
+
+To verify that this $A\text{--}F$ decomposition matches the reflected-spot formulas in Chapter 4 (such as Equation 24 for $C_{\text{DO}}$ when $K > H$ and $R = 0$):
+
+1. Set $\phi = +1, \eta = +1, R = 0$.
+2. Block $A$ is simply $C_{\text{BS}}(S_0, K)$.
+3. In Block $C$, factor out $\left(\frac{H}{S_0}\right)^{2\mu}$ and note that $\left(\frac{H}{S_0}\right)^{2(\mu+1)} S_0 = \left(\frac{H}{S_0}\right)^{2\mu} \left(\frac{H^2}{S_0}\right) = \left(\frac{H}{S_0}\right)^{2\lambda - 2} S_0^*$:
+   $$C = \left(\frac{H}{S_0}\right)^{2\lambda - 2} \left[ S_0^* e^{-qT}\Phi(y_1) - K e^{-rT}\Phi(y_1 - \sigma\sqrt{T}) \right] = \left(\frac{H}{S_0}\right)^{2\lambda - 2} C_{\text{BS}}(S_0^*, K)$$
+4. Therefore:
+   $$C_{\text{DO}} = A - C = C_{\text{BS}}(S_0, K) - \left(\frac{H}{S_0}\right)^{2\lambda - 2} C_{\text{BS}}\!\left(\frac{H^2}{S_0}, K\right)$$
+   which recovers Equation (24) identically.
+
 
 # 5. Double barriers: the infinite hall of mirrors
+
+> **Following the Brownian rabbit | Chapter 5: A second wall creates an infinite accounting problem.**  
+> The event is $\{S_T>K,\ L<S_t<H\text{ for all }t\le T\}$. Start with that event and the bounded terminal payoff integral. Repeated images and sine eigenfunctions are **two representations of the same killed corridor density**. Use short-time images and long-time spectral modes as complementary numerical checks. **Try:** the double-barrier section of the probability-geometry companion and Appendix K.6–K.7. **Next:** Chapter 6 asks not only *whether* a wall was hit but *when*.
+
+
+### Probability-to-method laboratory: Chapter 5
+
+**1. What are we counting?** The relevant path/terminal condition is $ \{L<S_t<H\ \forall t\le T,\ S_T>K\} $. Before calculating, decide which outcomes are mutually exclusive, and whether a touch at the boundary counts as a hit. Draw a probability pie under one specified measure; never combine percentages from different numeraires.
+
+**2. What would direct integration calculate?** The natural mathematical object is
+
+$$
+C_{2KO}=e^{-rT}\int_{\max(k,\ell)}^h(S_0e^x-K)p_{(\ell,h)}^{\mathbb Q}(T,x)\,dx
+$$
+
+Here the symbols inherit the chapter's model definitions. The expression is a **model-specific starting point**, not a universal closed form: it assumes the displayed density, conditional expectation or transition operator is actually available and is consistent with the contract.
+
+**3. In ordinary language.** A single wall needs one image. A second wall reflects that image back, so the correction continues indefinitely. The infinite image sum and the sine-eigenfunction expansion are two ways of calculating the same absorbed probability, not two different contracts.
+
+**4. When can we do this analytically?** For constant-coefficient GBM, Gaussian densities and reflection may yield closed forms. Otherwise, the obstacle is usually a missing killed transition law, nonconstant coefficients, an additional state, a moving boundary, or stochastic discounting. We must say which obstacle applies before choosing Monte Carlo, QUAD, a PDE, Fourier inversion or a research approximation.
+
+**5. What must we test?** Compare an image-series truncation with a spectral-series truncation at short and long maturities. An empty terminal corridor must give zero, even if a numerical routine returns a tiny negative number.
+
+**6. Follow the rabbit.** Appendix K.6 and the double-barrier probability architecture; Chapter 22 for numerical integration.
 
 ### 🔍 Chapter Decoder: Jargon, Intuition & Mathematical Anatomy
 
@@ -1050,10 +1817,7 @@ A reflection across zero maps $z\mapsto-z$. Reflection across $a$ maps $z\mapsto
 
 The driftless killed density is
 
-$$\boxed{\begin{aligned}
-p^A_0(T,y\mid x) &= \sum_{n\in\mathbb Z}\left[\phi_v(y - x + 2na) - \phi_v(y + x + 2na)\right], \\
-&\quad 0 < y < a,
-\end{aligned}} \tag{27}$$
+$$\boxed{p^A_0(T,y\mid x)=\sum_{n\in\mathbb Z}\left[\phi_v(y-x+2na)-\phi_v(y+x+2na)\right],\quad0<y<a,} \tag{27}$$
 
 where $\phi_v(z)=e^{-z^2/(2v^2)}/(v\sqrt{2\pi})$ and $v=\sigma\sqrt T$.
 
@@ -1067,19 +1831,13 @@ $$\boxed{p^A_\mu(T,y\mid x)=e^{\mu(y-x)/\sigma^2-\mu^2T/(2\sigma^2)}p^A_0(T,y\mi
 
 An equivalent drifted image expansion, used in the code, is
 
-$$\boxed{\begin{aligned}
-p^A_\mu(T, y \mid x) &= \sum_{n\in\mathbb Z}\Big[e^{-2na\mu/\sigma^2}p_\mu(T, y \mid x - 2na) \\
-&\qquad\quad - e^{-2(x+na)\mu/\sigma^2}p_\mu(T, y \mid -x - 2na)\Big].
-\end{aligned}} \tag{29}$$
+$$\boxed{p^A_\mu=\sum_{n\in\mathbb Z}\left[e^{-2na\mu/\sigma^2}p_\mu(T,y\mid x-2na)-e^{-2(x+na)\mu/\sigma^2}p_\mu(T,y\mid -x-2na)\right].} \tag{29}$$
 
 **Plain English:** this form packages each image as an ordinary drifted Gaussian multiplied by its exact coefficient. It is convenient for integrating each term with normal CDFs.
 
 For a double-knock-out call, $b=\max(0,\ln(K/L))$. If $K\ge U$ the price is zero. Otherwise define $G(z)=LM_1(z+\mu T;b,a)-KM_0(z+\mu T;b,a)$ and obtain
 
-$$\boxed{\begin{aligned}
-C_{DKO} &= e^{-rT}\sum_{n\in\mathbb Z}\Big[e^{-2na\mu/\sigma^2}G(x - 2na) \\
-&\qquad\qquad\quad - e^{-2(x+na)\mu/\sigma^2}G(-x - 2na)\Big].
-\end{aligned}} \tag{30}$$
+$$\boxed{C_{DKO}=e^{-rT}\sum_{n\in\mathbb Z}\left[e^{-2na\mu/\sigma^2}G(x-2na)-e^{-2(x+na)\mu/\sigma^2}G(-x-2na)\right].} \tag{30}$$
 
 **Plain English:** every term is a Gaussian CDF calculation. The infinite sum, not an expensive path simulation, enforces continuous monitoring of both walls.
 
@@ -1144,6 +1902,30 @@ The survival probability is the integral of the kernel over $(0,a)$. Integrating
 The image terms contain factors resembling $e^{-2n^2a^2/(\sigma^2T)}$: when $T$ is small, distant images die quickly. Spectral terms contain $e^{-n^2\pi^2\sigma^2T/(2a^2)}$: when $T$ is large, higher modes die quickly. A robust engine can switch representations based on the dimensionless ratio $\sigma^2T/a^2$. For extremely narrow corridors or long maturities, alternating image terms may cancel numerically, so use a spectral representation or higher precision rather than trusting a tiny negative price.
 
 # 6. First passage: *when* does the wall get hit?
+
+> **Following the Brownian rabbit | Chapter 6: The stopwatch joins the probability pie.**  
+> A rebate paid at first touch requires the distribution of $\tau$, not just the probability of a hit by expiry. Probability leaving the alive region becomes first-hit density, and a time integral prices the appropriately discounted rebate. A time integral of ordinary terminal breach probabilities measures occupation, not first passage. **Try:** Appendix J first-passage identities and Appendix F.3. **Next:** Chapter 7 lets the wall itself move.
+
+
+### Probability-to-method laboratory: Chapter 6
+
+**1. What are we counting?** The relevant path/terminal condition is $ \{\tau_L\le T\} $. Before calculating, decide which outcomes are mutually exclusive, and whether a touch at the boundary counts as a hit. Draw a probability pie under one specified measure; never combine percentages from different numeraires.
+
+**2. What would direct integration calculate?** The natural mathematical object is
+
+$$
+R_0=\int_0^T e^{-rt}R(t)f_{\tau_L}(t)\,dt
+$$
+
+Here the symbols inherit the chapter's model definitions. The expression is a **model-specific starting point**, not a universal closed form: it assumes the displayed density, conditional expectation or transition operator is actually available and is consistent with the contract.
+
+**3. In ordinary language.** Knowing whether the rabbit fell through the trapdoor is not enough when the contract pays at the moment of falling. We need a clock. The first-hit density is probability per unit time, while survival probability is the mass that has not yet escaped.
+
+**4. When can we do this analytically?** For constant-coefficient GBM, Gaussian densities and reflection may yield closed forms. Otherwise, the obstacle is usually a missing killed transition law, nonconstant coefficients, an additional state, a moving boundary, or stochastic discounting. We must say which obstacle applies before choosing Monte Carlo, QUAD, a PDE, Fourier inversion or a research approximation.
+
+**5. What must we test?** Differentiate the survival probability to obtain first-hit density where regularity permits. Check that integrated hit probability plus surviving mass equals one; never discount an immediate rebate as if paid at maturity.
+
+**6. Follow the rabbit.** Chapter 8 for bridge crossings; Appendix J for first-passage identities.
 
 ### 🔍 Chapter Decoder: Jargon, Intuition & Mathematical Anatomy
 
@@ -1216,7 +1998,13 @@ A tempting beginner mistake is to compute $\int_0^T \Pr(S_s \le H)\,ds$—integr
 
 Start with the killed transition density $p^A_\mu(T, y \mid x)$ from Equation (15). Integrating $p^A_\mu(T, y \mid x)$ over the alive domain $y \in (0, \infty)$ gives the survival probability $\Pr(\tau_0 > T)$. Subtracting survival from $1$ yields the **first-passage cumulative distribution function (CDF)**:
 
-$$F_\tau(T) = \Pr(\tau_0 \le T) = 1 - \int_0^\infty p^A_\mu(T, y \mid x)\,dy = \Phi\!\left(\frac{-x-\mu T}{\sigma\sqrt T}\right) + e^{-2\mu x/\sigma^2}\Phi\!\left(\frac{-x+\mu T}{\sigma\sqrt T}\right). \tag{33}$$
+$$
+\begin{aligned}
+F_\tau(T) ={}&\Pr(\tau_0 \le T) = 1\\
+&- \int_0^\infty p^A_\mu(T, y \mid x)\,dy = \Phi\!\left(\frac{-x-\mu T}{\sigma\sqrt T}\right)\\
+&+ e^{-2\mu x/\sigma^2}\Phi\!\left(\frac{-x+\mu T}{\sigma\sqrt T}\right).
+\end{aligned}\tag{33}
+$$
 
 **Plain English:** The first term $\Phi((-x-\mu T)/(\sigma\sqrt{T}))$ counts paths that finish below the barrier at maturity $T$. The second term $e^{-2\mu x/\sigma^2}\Phi((-x+\mu T)/(\sigma\sqrt{T}))$ is the drift-weighted mirror contribution: it counts paths that touched $H$ earlier and bounced back above $H$ by maturity. Notice that when $\mu = 0$, both terms are equal, so $\Pr(\tau_0 \le T) = 2\,\Pr(X_T \le 0)$—hitting probability is exactly double the terminal below-barrier probability.
 
@@ -1248,10 +2036,7 @@ With $f_\tau(t)$ and $F_\tau(T)$ in hand, we can value both major rebate convent
    If $R$ is paid at the random hitting instant $\tau_0 \le T$, each possible hitting date $t \in (0, T]$ is discounted by $e^{-rt}$:
    $$V_{\text{rebate}} = R\int_0^T e^{-rt}\,f_\tau(t)\,dt. \tag{35}$$
    **Closed-form shortcut (Reiner–Rubinstein):** Notice that $e^{-rt} f_\tau(t)$ simply shifts the exponent inside (34) by adding $2r\sigma^2 t^2$ to $(x + \mu t)^2$. Completing the square inside the exponent defines an effective rate-adjusted drift $\tilde{\mu} = \sqrt{\mu^2 + 2r\sigma^2}$, turning (35) into a closed-form two-CDF formula:
-$$\begin{aligned}
-V_{\text{reb, hit}} &= R\Bigg[\left(\frac{H}{S_0}\right)^{(\mu + \tilde{\mu})/\sigma^2}\Phi\!\left(\frac{-x + \tilde{\mu}T}{\sigma\sqrt{T}}\right) \\
-&\qquad + \left(\frac{H}{S_0}\right)^{(\mu - \tilde{\mu})/\sigma^2}\Phi\!\left(\frac{-x - \tilde{\mu}T}{\sigma\sqrt{T}}\right)\Bigg].
-\end{aligned}$$
+   $$V_{\text{reb, hit}} = R\left[\left(\frac{H}{S_0}\right)^{(\mu + \tilde{\mu})/\sigma^2}\Phi\!\left(\frac{-x + \tilde{\mu}T}{\sigma\sqrt{T}}\right) + \left(\frac{H}{S_0}\right)^{(\mu - \tilde{\mu})/\sigma^2}\Phi\!\left(\frac{-x - \tilde{\mu}T}{\sigma\sqrt{T}}\right)\right].$$
 
 **Worked numerical example:** Take our Chapter 4 benchmark ($S_0 = 100$, $H = 80$, $r = 3\%$, $q = 1\%$, $\sigma = 20\%$, $T = 1$, so $x = \ln(100/80) \approx 0.22314$ and $\mu = 0$) with a $R = 10$ cash rebate upon touching $H = 80$:
 * Since $\mu = 0$, the hitting probability by $T = 1$ is $F_\tau(1) = 2\,\Phi(-0.22314 / 0.20) = 2\,\Phi(-1.11572) \approx 0.26454$ ($26.45\%$).
@@ -1335,6 +2120,30 @@ What happens if we wait forever ($T \to \infty$)? Examine the asymptotic limits 
 **Double barriers (two-sided exit):** For a **double** barrier $L < S_0 < U$, the process is trapped inside a finite corridor $(0, a)$ of width $a = \ln(U/L)$. Under any nondegenerate Brownian volatility ($\sigma > 0$), eventual exit from a finite interval is **certain** ($\Pr(\tau_{L,U} < \infty) = 1$) regardless of drift $\mu$. The total exit-time density splits cleanly into two directional probability fluxes—lower-wall exit $f_{\tau, L}(t) = -J(t, 0^+)$ and upper-wall exit $f_{\tau, U}(t) = +J(t, a^-)$—whose sum equals the derivative of the total exit probability. Separating those two fluxes is essential whenever a double-no-touch or double-knock-out contract pays **different rebates** depending on whether the lower wall $L$ or upper wall $U$ was breached first.
 
 # 7. Time-dependent barriers: bend the wall, or straighten it
+
+> **Following the Brownian rabbit | Chapter 7: When the wall moves, the mirror may stop working.**  
+> First define the path event relative to $H(t)$. A log-coordinate change straightens an exponential wall and changes drift, retaining a constant-coefficient reflection. Curved boundaries generally lose the single-image shortcut: a first-hit Volterra equation or time-dependent killed kernel becomes necessary. **Try:** Appendix K.7 (moving-wall row). **Next:** Chapter 8 reveals what happens between two apparently safe observations.
+
+
+### Probability-to-method laboratory: Chapter 7
+
+**1. What are we counting?** The relevant path/terminal condition is $ \{S_t<H(t)\ \forall t\le T\} $. Before calculating, decide which outcomes are mutually exclusive, and whether a touch at the boundary counts as a hit. Draw a probability pie under one specified measure; never combine percentages from different numeraires.
+
+**2. What would direct integration calculate?** The natural mathematical object is
+
+$$
+V_0=e^{-rT}\int g(S_0e^x)p_{\mathrm{alive},H(\cdot)}(T,x)\,dx
+$$
+
+Here the symbols inherit the chapter's model definitions. The expression is a **model-specific starting point**, not a universal closed form: it assumes the displayed density, conditional expectation or transition operator is actually available and is consistent with the contract.
+
+**3. In ordinary language.** The barrier itself now moves. In relative log coordinates $Y_t=\log(S_t/H(t))$, an exponential barrier may become a flat line with modified drift. A genuinely curved barrier generally destroys the simple mirror and leads to a first-hit integral equation.
+
+**4. When can we do this analytically?** For constant-coefficient GBM, Gaussian densities and reflection may yield closed forms. Otherwise, the obstacle is usually a missing killed transition law, nonconstant coefficients, an additional state, a moving boundary, or stochastic discounting. We must say which obstacle applies before choosing Monte Carlo, QUAD, a PDE, Fourier inversion or a research approximation.
+
+**5. What must we test?** Verify the transformed initial position and the transformed drift before pricing. A Volterra approximation requires time-grid convergence and a separately tested first-hit distribution.
+
+**6. Follow the rabbit.** Appendix K.7; Chapter 6 for first-hit probability.
 
 ### 🔍 Chapter Decoder: Jargon, Intuition & Mathematical Anatomy
 
@@ -1703,6 +2512,30 @@ A share starts at $100 and has a lower monitoring level of $80. On Monday it rem
 
 # 8. Brownian bridge: the missing path between two observations
 
+> **Following the Brownian rabbit | Chapter 8: Two safe photographs are not a safe journey.**  
+> The conditional probability of surviving between endpoints is killed transition density divided by unrestricted transition density. Under GBM this produces the exact Brownian-bridge factor; under LV/SV it generally requires a model-specific full-state bridge or approximation. **Try:** Appendix J bridge identities and the unified notebook. **Next:** Chapter 9 uses these conditional probabilities to improve simulation.
+
+
+### Probability-to-method laboratory: Chapter 8
+
+**1. What are we counting?** The relevant path/terminal condition is $ \{\min_{t\in[t_i,t_{i+1}]}S_t>L\mid S_{t_i}=s,S_{t_{i+1}}=s^{\prime}\} $. Before calculating, decide which outcomes are mutually exclusive, and whether a touch at the boundary counts as a hit. Draw a probability pie under one specified measure; never combine percentages from different numeraires.
+
+**2. What would direct integration calculate?** The natural mathematical object is
+
+$$
+P_{\rm survive\mid endpoints}=\frac{p_{\rm killed}(s^{\prime}\mid s)}{p_{\rm free}(s^{\prime}\mid s)}
+$$
+
+Here the symbols inherit the chapter's model definitions. The expression is a **model-specific starting point**, not a universal closed form: it assumes the displayed density, conditional expectation or transition operator is actually available and is consistent with the contract.
+
+**3. In ordinary language.** Two photographs above the barrier do not prove the rabbit never fell below it between photographs. Under constant log-volatility, a Brownian bridge supplies that missing conditional probability exactly.
+
+**4. When can we do this analytically?** For constant-coefficient GBM, Gaussian densities and reflection may yield closed forms. Otherwise, the obstacle is usually a missing killed transition law, nonconstant coefficients, an additional state, a moving boundary, or stochastic discounting. We must say which obstacle applies before choosing Monte Carlo, QUAD, a PDE, Fourier inversion or a research approximation.
+
+**5. What must we test?** Check the conditional survival is between zero and one and vanishes as an endpoint approaches the barrier. For LV/SV/SLV, a frozen-vol bridge is an approximation, not an exact theorem.
+
+**6. Follow the rabbit.** Appendix K.6 monitoring distinction and Appendix J bridge identities.
+
 ### 🔍 Chapter Decoder: Jargon, Intuition & Mathematical Anatomy
 
 #### Before the Jargon: Why Does This Idea Exist?
@@ -1843,6 +2676,30 @@ For a double barrier, substitute the double-image killed kernel into (47). Numer
 
 # 9. Monte Carlo without missing the wall
 
+> **Following the Brownian rabbit | Chapter 9: Simulation is quadrature with randomly selected paths.**  
+> Monte Carlo estimates the same discounted expectation by averaging simulated payoffs. A Brownian-bridge weight integrates out unseen crossings between simulated endpoints under GBM. Report sampling error separately from time-discretization and model error. **Try:** compare direct killed-density quadrature with bridge-weighted Monte Carlo. **Next:** Chapter 10 replaces random samples with a discrete lattice.
+
+
+### Probability-to-method laboratory: Chapter 9
+
+**1. What are we counting?** The relevant path/terminal condition is $ \{S_T>K,\tau_L>T\} $. Before calculating, decide which outcomes are mutually exclusive, and whether a touch at the boundary counts as a hit. Draw a probability pie under one specified measure; never combine percentages from different numeraires.
+
+**2. What would direct integration calculate?** The natural mathematical object is
+
+$$
+\widehat V=e^{-rT}\frac1M\sum_{j=1}^M g(S_T^{(j)})W_j
+$$
+
+Here the symbols inherit the chapter's model definitions. The expression is a **model-specific starting point**, not a universal closed form: it assumes the displayed density, conditional expectation or transition operator is actually available and is consistent with the contract.
+
+**3. In ordinary language.** Monte Carlo picks journeys at random instead of integrating all possible destinations. $W_j$ is either a path-survival indicator or, when valid, a conditional bridge-survival weight. The bridge version averages out some invisible crossings rather than inventing extra paths.
+
+**4. When can we do this analytically?** For constant-coefficient GBM, Gaussian densities and reflection may yield closed forms. Otherwise, the obstacle is usually a missing killed transition law, nonconstant coefficients, an additional state, a moving boundary, or stochastic discounting. We must say which obstacle applies before choosing Monte Carlo, QUAD, a PDE, Fourier inversion or a research approximation.
+
+**5. What must we test?** Report Monte Carlo standard errors and separately refine the simulated time grid. A narrow confidence interval cannot detect a biased barrier-monitoring rule.
+
+**6. Follow the rabbit.** Appendix K.5 for the independent quadrature benchmark; Chapter 8 for bridges.
+
 ### 🔍 Chapter Decoder: Jargon, Intuition & Mathematical Anatomy
 
 #### Before the Jargon: Why Does This Idea Exist?
@@ -1910,6 +2767,30 @@ $$\operatorname{Var}(Y)=\operatorname{Var}(\mathbb E[Y\mid\mathcal G])+\mathbb E
 **Practical algorithm:** draw $Z\sim N(0,1)$; compute exact terminal $S_T$; compute $x=\ln(S_0/H)$ and $y=\ln(S_T/H)$; set survival to zero if $y\le0$, otherwise use $-\operatorname{expm1}[-2xy/(\sigma^2T)]$; multiply by payoff and discount; average; report a standard error. The `expm1` function avoids subtracting two nearly equal numbers when the exponent is small.
 
 # 10. Binomial trees and Leisen–Reimer: two approximations, one wall
+
+> **Following the Brownian rabbit | Chapter 10: A tree is a discrete probability calculator.**  
+> Every branch represents a conditional probability and backward induction averages discounted continuation values. The tree can misplace a barrier between nodes even if its vanilla price converges nicely. Bridge weights improve the missing-path treatment but do not magically make the lattice transition exact. **Try:** Appendix F.4. **Next:** Chapter 11 uses a continuous transition kernel rather than two-point branches.
+
+
+### Probability-to-method laboratory: Chapter 10
+
+**1. What are we counting?** The relevant path/terminal condition is $ \{S_T>K,\text{no observed or continuous wall touch}\} $. Before calculating, decide which outcomes are mutually exclusive, and whether a touch at the boundary counts as a hit. Draw a probability pie under one specified measure; never combine percentages from different numeraires.
+
+**2. What would direct integration calculate?** The natural mathematical object is
+
+$$
+V_i=e^{-r\Delta t}\bigl[pV_{i,u}+(1-p)V_{i,d}\bigr]
+$$
+
+Here the symbols inherit the chapter's model definitions. The expression is a **model-specific starting point**, not a universal closed form: it assumes the displayed density, conditional expectation or transition operator is actually available and is consistent with the contract.
+
+**3. In ordinary language.** A tree replaces infinitely many possible next prices with a small set of branches. Backward induction is simply conditional expectation performed repeatedly. The danger is that a branch can jump across a barrier or miss a touch between time steps.
+
+**4. When can we do this analytically?** For constant-coefficient GBM, Gaussian densities and reflection may yield closed forms. Otherwise, the obstacle is usually a missing killed transition law, nonconstant coefficients, an additional state, a moving boundary, or stochastic discounting. We must say which obstacle applies before choosing Monte Carlo, QUAD, a PDE, Fourier inversion or a research approximation.
+
+**5. What must we test?** Test the no-barrier vanilla limit, then test convergence as steps increase and barrier placement changes. State whether the tree represents continuous or fixing-only monitoring.
+
+**6. Follow the rabbit.** Appendix K.6 backward operators and Chapter 9 for independent simulation.
 
 ### 🔍 Chapter Decoder: Jargon, Intuition & Mathematical Anatomy
 
@@ -2043,6 +2924,30 @@ $$B_{\text{up}} = 1 - \exp\!\left(-\frac{2\big(c\,\sigma\sqrt{\Delta t}\big)\big
 
 # 11. Better deterministic pricing: integrate the killed kernel
 
+> **Following the Brownian rabbit | Chapter 11: From trees to probability-moving matrices.**  
+> A killed transition matrix transports surviving probability between time slices; the dual backward operator transports expected continuation value. The same contract event determines the absorbing domain in both directions. **Try:** Appendix K.6 on Andricopoulos-style QUAD. **Next:** Chapter 12 moves the barrier onto an interest-rate process, where discounting becomes random.
+
+
+### Probability-to-method laboratory: Chapter 11
+
+**1. What are we counting?** The relevant path/terminal condition is $ \{S_T>K,\tau_D>T\} $. Before calculating, decide which outcomes are mutually exclusive, and whether a touch at the boundary counts as a hit. Draw a probability pie under one specified measure; never combine percentages from different numeraires.
+
+**2. What would direct integration calculate?** The natural mathematical object is
+
+$$
+p_{j+1}(y)=\int_D K_D(y\mid x)p_j(x)\,dx
+$$
+
+Here the symbols inherit the chapter's model definitions. The expression is a **model-specific starting point**, not a universal closed form: it assumes the displayed density, conditional expectation or transition operator is actually available and is consistent with the contract.
+
+**3. In ordinary language.** A killed kernel is a probability conveyor belt with an exit door: mass reaching the absorbing wall is removed. Forward quadrature moves surviving mass; backward quadrature moves continuation value. Both are built from the same transition law.
+
+**4. When can we do this analytically?** For constant-coefficient GBM, Gaussian densities and reflection may yield closed forms. Otherwise, the obstacle is usually a missing killed transition law, nonconstant coefficients, an additional state, a moving boundary, or stochastic discounting. We must say which obstacle applies before choosing Monte Carlo, QUAD, a PDE, Fourier inversion or a research approximation.
+
+**5. What must we test?** An unrestricted kernel truncated only at endpoints prices discrete monitoring, not continuous survival. Verify sub-stochastic row mass, boundary absorption and forward/backward agreement.
+
+**6. Follow the rabbit.** Appendix K.6, especially the distinction between Andricopoulos QUAD and one terminal integral.
+
 ### 🔍 Chapter Decoder: Jargon, Intuition & Mathematical Anatomy
 
 #### Before the Jargon: Why Does This Idea Exist?
@@ -2136,7 +3041,15 @@ $$\mathbf{V}_i = e^{-r\Delta t_i}\,Q^{(i)}\,\mathbf{V}_{i+1}. \tag{61}$$
 
 Even when an exact killed kernel $p^A$ is available, turning the continuous integral operator (58) into a finite matrix recursion (61) introduces five distinct sources of numerical error. Understanding how they interact prevents false confidence from naive grid tests:
 
-$$\text{Total Error} = \underbrace{E_{\text{trunc}}}_{\text{far domain } y_{\max}} + \underbrace{E_{\text{quad/interp}}}_{\text{cell representation}} + \underbrace{E_{\text{time}}}_{\text{non-constant coeff.}} + \underbrace{E_{\text{kernel}}}_{\text{approx. } p^A} + \underbrace{E_{\text{cancel}}}_{\text{floating-point loss}}.$$
+$$
+\begin{aligned}
+\text{Total Error} ={}&\underbrace{E_{\text{trunc}}}_{\text{far domain } y_{\max}}\\
+&+ \underbrace{E_{\text{quad/interp}}}_{\text{cell representation}}\\
+&+ \underbrace{E_{\text{time}}}_{\text{non-constant coeff.}}\\
+&+ \underbrace{E_{\text{kernel}}}_{\text{approx. } p^A}\\
+&+ \underbrace{E_{\text{cancel}}}_{\text{floating-point loss}}.
+\end{aligned}
+$$
 
 1. **Domain Truncation Error ($E_{\text{trunc}}$):** For a single lower barrier $H$, the alive domain $[0, \infty)$ is semi-infinite and must be capped at an upper cutoff $y_{\max}$ (typically $5$ to $7$ standard deviations above $\max(\ln S_0, \ln K)$). If $y_{\max}$ is too close, high-spot probability mass leaks out the top of the grid as if there were a phantom upper knock-out barrier—underpricing calls.
 2. **Spatial Cell / Piecewise-Constant Continuation Error ($E_{\text{quad/interp}}$):** In Equation (59), replacing the smooth continuation function $V_{i+1}(y)$ inside cell $I_k$ by a single midpoint value $V_{i+1}(y_k^{\text{mid}})$ is a **midpoint quadrature rule**, which converges at $O(\Delta y^2)$ provided no strike kink falls inside a cell.
@@ -2149,7 +3062,35 @@ $$\text{Total Error} = \underbrace{E_{\text{trunc}}}_{\text{far domain } y_{\max
 **Validation discipline:** Never trust a single grid comparison (e.g., comparing $M = 100$ against $M = 110$ cells): both grids may share the exact same upper truncation $y_{\max}$ or floating-point cancellation regime. Always double $M$, widen $y_{\max}$ independently, and verify that row sums $\sum_j Q_{rj}$ match the analytical survival probability $1 - F_\tau(\Delta t)$ from Equation (33).
 
 
+### 11.8. Add an exercise decision to the killed transition
+
+At each eligible Bermudan date, first integrate future *surviving* value with the killed kernel, then compare the result with immediate exercise. The recurrence is $V_i(s)=\max\{g_i(s),\,e^{-r\Delta_i}\int_D p_D(y\mid s)V_{i+1}(y)dy\}$ for a zero-rebate contract with deterministic rates. The order matters: a knocked-out path cannot be exercised later. The critical crossing $g_i=C_i$ can be located by root finding after quadrature. See Chapter 22.8 and Appendix K.6.5 for the full probability-first derivation and executable example.
+
 # 12. Hull–White one-factor: rates do not behave like stocks
+
+> **Following the Brownian rabbit | Chapter 12: A rate is not a stock in disguise.**  
+> First identify whether the barrier monitors a short rate, bond price or swap rate. Then write $\mathbb E^{\mathbb Q}[e^{-\int_0^T r_sds}g(Y_T)\mathbf1_{\{\tau>T\}}]$. The random discount factor cannot be pulled out as $e^{-rT}$. Gaussian factor transitions do not generally imply a flat-wall Brownian reflection. **Try:** Appendix K.8.4. **Next:** Chapter 13 returns to equity spot with a volatility that varies by state.
+
+
+### Probability-to-method laboratory: Chapter 12
+
+**1. What are we counting?** The relevant path/terminal condition is $ \{r_T>K,\tau_B>T\} $. Before calculating, decide which outcomes are mutually exclusive, and whether a touch at the boundary counts as a hit. Draw a probability pie under one specified measure; never combine percentages from different numeraires.
+
+**2. What would direct integration calculate?** The natural mathematical object is
+
+$$
+V_0=\mathbb E^{\mathbb Q}\!\left[e^{-\int_0^T r_sds}g(r_T)\mathbf1_{\{\tau_B>T\}}\right]
+$$
+
+Here the symbols inherit the chapter's model definitions. The expression is a **model-specific starting point**, not a universal closed form: it assumes the displayed density, conditional expectation or transition operator is actually available and is consistent with the contract.
+
+**3. In ordinary language.** When the random variable is an interest rate, even the discount factor is part of the journey. A Gaussian short rate does not automatically mean a GBM reflection formula applies. Bond barriers must first be translated into factor-space boundaries.
+
+**4. When can we do this analytically?** For constant-coefficient GBM, Gaussian densities and reflection may yield closed forms. Otherwise, the obstacle is usually a missing killed transition law, nonconstant coefficients, an additional state, a moving boundary, or stochastic discounting. We must say which obstacle applies before choosing Monte Carlo, QUAD, a PDE, Fourier inversion or a research approximation.
+
+**5. What must we test?** Compare a discounted kernel or a $T$-forward-measure calculation against an independent HW1F benchmark. Never replace random discounting with $e^{-r_0T}$ without justification.
+
+**6. Follow the rabbit.** Appendix K.8.4; Chapter 19 for the numerical laboratory.
 
 ### 🔍 Chapter Decoder: Jargon, Intuition & Mathematical Anatomy
 
@@ -2279,6 +3220,31 @@ $$dr_t = \Big[\theta(t) - \eta^2 B(t, T) - a r_t\Big]\,dt + \eta\,dW_t^{\mathbb 
 
 # 13. Dupire local volatility: keep the PDE, lose the easy mirror
 
+> **Following the Brownian rabbit | Chapter 13: Same payoff event, different weather map.**  
+> The barrier event remains exactly the same, but state-dependent $\sigma_{\rm loc}(S,t)$ destroys the static Gaussian mirror. Price by a killed LV transition kernel or the corresponding absorbing PDE; endpoint masking alone is not exact continuous monitoring. **Try:** Appendix K.8.1 and K.7. **Next:** Chapter 14 makes volatility itself random.
+
+
+### Probability-to-method laboratory: Chapter 13
+
+**1. What are we counting?** The relevant path/terminal condition is $ \{S_T>K,\tau_L>T\} $. Before calculating, decide which outcomes are mutually exclusive, and whether a touch at the boundary counts as a hit. Draw a probability pie under one specified measure; never combine percentages from different numeraires.
+
+**2. What would direct integration calculate?** The natural mathematical object is
+
+$$
+C_{DO}=e^{-rT}\int_K^\infty(s-K)p_{\rm alive}^{\rm LV}(T,s)\,ds
+$$
+
+Here the symbols inherit the chapter's model definitions. The expression is a **model-specific starting point**, not a universal closed form: it assumes the displayed density, conditional expectation or transition operator is actually available and is consistent with the contract.
+
+**3. In ordinary language.** Local volatility is like walking through streets with different speed limits. The path event is unchanged, but a mirrored journey now encounters a different diffusion speed. That breaks the fixed Gaussian image weight.
+
+**4. When can we do this analytically?** For constant-coefficient GBM, Gaussian densities and reflection may yield closed forms. Otherwise, the obstacle is usually a missing killed transition law, nonconstant coefficients, an additional state, a moving boundary, or stochastic discounting. We must say which obstacle applies before choosing Monte Carlo, QUAD, a PDE, Fourier inversion or a research approximation.
+
+**5. What must we test?** Build or approximate a continuously killed LV transition. Test recovery of GBM when $\sigma_{
+m loc}$ becomes constant and separate kernel approximation from quadrature error.
+
+**6. Follow the rabbit.** Appendix K.8.1; Chapter 11 killed-transition operators.
+
 ### 🔍 Chapter Decoder: Jargon, Intuition & Mathematical Anatomy
 
 #### Before the Jargon: Why Does This Idea Exist?
@@ -2288,7 +3254,6 @@ $$dr_t = \Big[\theta(t) - \eta^2 B(t, T) - a r_t\Big]\,dt + \eta\,dW_t^{\mathbb 
 **Build it from what we already know.** First convert market delta quotes to consistent strikes under the correct FX convention and build an arbitrage-controlled call-price surface $C(K,T)$. The first strike derivative describes discounted tail probability; the second strike derivative describes discounted terminal density. Differentiate the surface in maturity to measure its evolution. Dupire combines these derivatives to infer $\sigma_{\mathrm{loc}}(K,T)$; when used in the diffusion, the strike argument becomes the *current spot state* $S_t$, so volatility is read from a map $\sigma_{\mathrm{loc}}(S_t,t)$. A table lookup with interpolation, a spline, or a parametric representation are implementation choices, not different proofs of Dupire.
 
 **How it fits the earlier mathematics, and what changes.** **Crucial separation:** an implied-volatility surface is not itself an instantaneous local-volatility surface; Dupire transforms one into the other under smoothness, no-arbitrage and deterministic-rate assumptions. A parametric stochastic-local-volatility design such as the manuscript’s discussion of Murex Tremor is a **different model architecture**, not merely a different way of tabulating Dupire. Its local component and stochastic variance must be specified and calibrated, and matching vanillas does not guarantee matching first-passage probabilities.
-
 
 **The Big Picture (Plain-English Summary):**
 When volatility changes with both stock price and time to match the market smile, symmetry breaks—so the mirror trick fails and you must solve a PDE or adjust discrete barriers. Building on Chapter 12, this chapter adds the next layer of mathematical or practical machinery. The goal is to connect the contractual question to a precise mathematical object without mistaking an approximation for an identity.
@@ -2316,84 +3281,226 @@ $$
 **Symbol-by-symbol checkpoint:** Read every variable using the definitions in the dictionary above and the chapter below. Check the pricing measure, units, survival event, maturity and boundary conditions before reusing this equation in a different model.
 
 
-### 13.0B Verification conditions for Dupire and local-volatility barrier calculations
+### 13.0A Dupire's equation: every intermediate step shown
 
-The formula $\sigma_{\mathrm{loc}}^2(T,K)=2[C_T+qC+(r-q)KC_K]/(K^2C_{KK})$ is derived for deterministic constant $r,q$, smooth arbitrage-free call prices and a positive spot diffusion. The density identity is $C_{KK}=e^{-rT}p(T,K)$, so $C_{KK}$ must be positive where division occurs. For a constant Black–Scholes volatility surface the formula must return that constant volatility for a range of strikes and maturities, not merely at the money. At small $C_{KK}$, numerical differentiation is ill-conditioned; smoothing is not optional in noisy data, but smoothing must preserve static no-arbitrage.
+**Contract and assumptions.** Suppose we observe a smooth, arbitrage-free European call price surface $C(T,K)$ across strikes $K > 0$ and maturities $T > 0$, with deterministic constant interest rate $r$ and dividend yield $q$, no jumps or discrete dividends, and a one-factor local-volatility diffusion under the risk-neutral measure $\mathbb{Q}$:
 
-**Decoder:** $C_T$ is the maturity slope of call value; $C_K$ its strike slope; $C_{KK}$ its strike curvature; $p$ the terminal risk-neutral *probability density*; $K$ the strike, $T$ maturity. **Why a teenager can follow it:** we infer how fast the probability cloud spreads by measuring how call prices bend across strikes and change across time. **Important distinction:** reproducing all vanilla marginals does not uniquely determine first-hitting probabilities. A local-volatility barrier value is model-dependent, not a theorem extracted from vanilla prices alone. Source: Dupire, *Pricing with a Smile*, Risk (1994; 2007 reprint).
+$$dS_t = (r - q)S_t\,dt + \sigma_{\mathrm{loc}}(t,S_t)S_t\,dW_t.$$
 
+Here $p(T,s)$ is the **undiscounted** terminal risk-neutral probability density of $S_T$ (so $\int_0^\infty p(T,s)\,ds = 1$), and today's call price is:
 
+$$C(T,K) = e^{-rT}\mathbb{E}^{\mathbb{Q}}\!\left[(S_T - K)^+\right].$$
 
-### 13.0A Dupire's equation in five explicit algebraic moves
+---
 
-**Contract and assumptions.** Let $C(T,K)=e^{-rT}\mathbb E[(S_T-K)^+]$, with deterministic constant $r,q$, positive diffusion $dS=(r-q)Sdt+\sigma_{\rm loc}(t,S)S\,dW$, and a smooth arbitrage-free call surface. Here $T$ is maturity, $K$ is strike, and $p(T,s)$ is the *undiscounted* terminal risk-neutral density.
+#### Move 1: Write the call price as a spot integral
 
-**Move 1: write the call as an integral.**
+The payoff $(S_T - K)^+ = \max(S_T - K, 0)$ is zero whenever $S_T \le K$ and equal to $S_T - K$ whenever $S_T > K$. Averaging over all possible terminal spot prices $s \in (0, \infty)$ against the density $p(T,s)$ and discounting by $e^{-rT}$ gives:
 
-$$C(T,K)=e^{-rT}\int_K^\infty(s-K)p(T,s)ds.$$
+$$C(T,K) = e^{-rT}\int_0^\infty (s - K)^+ p(T,s)\,ds = e^{-rT}\int_K^\infty (s - K)p(T,s)\,ds.$$
 
-**Move 2: differentiate in strike.** Leibniz's lower-endpoint term is zero because $(K-K)=0$. Therefore $C_K=-e^{-rT}\int_K^\infty p(T,s)ds$ and $C_{KK}=e^{-rT}p(T,K)$.
+---
 
-**Move 3: evolve the density.** The forward equation is
+#### Move 2: Differentiate with respect to strike $K$ (Breeden–Litzenberger)
 
-$$p_T=-\partial_s[(r-q)sp]+\frac12\partial_{ss}[\sigma_{\rm loc}^2(T,s)s^2p].$$
+Firstly, a recap on Leibniz's rule:
+**Leibniz's rule** (differentiation under the integral sign) tells you how to take the derivative of an integral when the parameter you are differentiating appears inside the integrand, on the integration limits, or both.
 
-**Move 4: differentiate the call in maturity and integrate by parts.** The $-rC$ comes from discounting. The drift integral becomes $(r-q)e^{-rT}\int_K^\infty sp(T,s)ds=(r-q)(C-KC_K)$ because $e^{-rT}\int_K^\infty sp=C-KC_K$. The diffusion integral, after *two* integrations by parts with vanishing tail terms, is $\tfrac12K^2\sigma_{\rm loc}^2(T,K)C_{KK}$.
+For $\frac{d}{dK}\int_{a(K)}^{b(K)} F(s,K)\,ds$, it splits the change into two parts:
+* Differentiating $F(s,K)$ inside the integral across the current domain.
+* Adding boundary terms $F(b(K),K)b'(K) - F(a(K),K)a'(K)$ that account for the endpoints moving as $K$ shifts.
 
-**Move 5: isolate local variance.** Combine $-rC+(r-q)(C-KC_K)$ to obtain
+In your Dupire derivation, it is what lets you differentiate with respect to strike $K$ while the lower limit $s = K$ moves—and because $(s - K) = 0$ at $s = K$, that moving-boundary term drops right out.
 
-$$\boxed{\sigma_{\rm loc}^2(T,K)=\frac{2[C_T+qC+(r-q)KC_K]}{K^2C_{KK}}.}$$
+Differentiate $C(T,K)$ with respect to the lower integration limit $K$ and the strike inside the integrand using Leibniz's rule:
+
+$$\frac{d}{dK}\int_{a(K)}^{b(K)} F(s,K)\,ds = F\big(b(K),K\big)b'(K) - F\big(a(K),K\big)a'(K) + \int_{a(K)}^{b(K)} \frac{\partial F}{\partial K}(s,K)\,ds.$$
+
+Here $a(K) = K$, $b(K) = \infty$, and $F(s,K) = (s - K)p(T,s)$:
+* At the lower limit $s = K$, the boundary integrand is $(K - K)p(T,K) = 0$, so the $a'(K)$ term vanishes.
+* At the upper limit $s \to \infty$, $(s - K)p(T,s) \to 0$ for integrable tails.
+* Inside the integral, $\frac{\partial}{\partial K}\big[(s - K)p(T,s)\big] = -p(T,s)$.
+
+Therefore, the **first strike derivative** is:
+
+$$C_K = \frac{\partial C}{\partial K} = -e^{-rT}\int_K^\infty p(T,s)\,ds.$$
+
+Differentiating once more with respect to $K$ using Leibniz's rule on $-\int_K^\infty p(T,s)\,ds$ (where $-\frac{d}{dK}\int_K^\infty p(T,s)\,ds = +p(T,K)$):
+
+$$C_{KK} = \frac{\partial^2 C}{\partial K^2} = e^{-rT}p(T,K) \implies p(T,K) = e^{rT}C_{KK}.$$
+
+*(Note: Because $p(T,K)$ is a probability density, $C_{KK} \ge 0$ is the no-butterfly-arbitrage condition.)*
+
+---
+
+#### Move 3: Write the forward Fokker–Planck equation for $p(T,s)$
+
+As maturity $T$ advances, the probability density $p(T,s)$ of the diffusion $dS_t = (r-q)S_t\,dt + \sigma_{\mathrm{loc}}(t,S_t)S_t\,dW_t$ evolves according to the **Kolmogorov forward (Fokker–Planck) PDE**:
+
+$$\frac{\partial p}{\partial T}(T,s) = -\frac{\partial}{\partial s}\Big[(r - q)s\,p(T,s)\Big] + \frac{1}{2}\frac{\partial^2}{\partial s^2}\Big[\sigma_{\mathrm{loc}}^2(T,s)s^2\,p(T,s)\Big].$$
+
+To keep the algebra clean, define the total diffusion coefficient of spot as:
+
+$$A(T,s) = \sigma_{\mathrm{loc}}^2(T,s)s^2,$$
+
+so the forward equation reads:
+
+$$p_T = -(r - q)\frac{\partial}{\partial s}(sp) + \frac{1}{2}\frac{\partial^2}{\partial s^2}\big[A(T,s)p\big].$$
+
+---
+
+#### Move 4: Differentiate $C(T,K)$ with respect to maturity $T$ and expand every piece
+
+Differentiate $C(T,K) = e^{-rT}\int_K^\infty (s - K)p(T,s)\,ds$ with respect to $T$ by the product rule:
+
+$$C_T = \frac{\partial}{\partial T}\!\left(e^{-rT}\right)\int_K^\infty (s - K)p(T,s)\,ds + e^{-rT}\int_K^\infty (s - K)p_T(T,s)\,ds.$$
+
+Since $\frac{\partial}{\partial T}(e^{-rT}) = -r e^{-rT}$, the first term is simply **$-rC$**:
+
+$$C_T = -rC + e^{-rT}\int_K^\infty (s - K)\left\{-(r - q)\frac{\partial}{\partial s}(sp) + \frac{1}{2}\frac{\partial^2}{\partial s^2}\big[A(T,s)p\big]\right\}ds.$$
+
+Now split the integral into a **drift piece** and a **diffusion piece** and integrate each by parts using $\int_K^\infty u\,dv = [uv]_{s=K}^{s=\infty} - \int_K^\infty v\,du$.
+
+##### Piece 4a: The drift integral
+
+Let $u = s - K$ (so $du = ds$) and $dv = \frac{\partial}{\partial s}(sp)\,ds$ (so $v = sp$). Integrating by parts gives:
+
+$$\int_K^\infty (s - K)\frac{\partial}{\partial s}(sp)\,ds = \Big[(s - K)\,s\,p(T,s)\Big]_{s=K}^{s=\infty} - \int_K^\infty s\,p(T,s)\,ds.$$
+
+* At $s = K$, $(K - K)\,K\,p(T,K) = 0$.
+* As $s \to \infty$, $s^2 p(T,s) \to 0$ for well-behaved densities.
+
+So:
+
+$$-(r - q)e^{-rT}\int_K^\infty (s - K)\frac{\partial}{\partial s}(sp)\,ds = (r - q)e^{-rT}\int_K^\infty s\,p(T,s)\,ds.$$
+
+To rewrite $\int_K^\infty s\,p(T,s)\,ds$ in terms of $C$ and $C_K$, add and subtract $K$ inside the integrand:
+
+$$\int_K^\infty s\,p(T,s)\,ds = \int_K^\infty (s - K)p(T,s)\,ds + K\int_K^\infty p(T,s)\,ds.$$
+
+Multiply by $e^{-rT}$ and use Move 1 ($e^{-rT}\int_K^\infty (s-K)p\,ds = C$) and Move 2 ($e^{-rT}\int_K^\infty p\,ds = -C_K$):
+
+$$e^{-rT}\int_K^\infty s\,p(T,s)\,ds = C + K(-C_K) = C - K C_K.$$
+
+Multiplying by $(r - q)$ gives the full **drift contribution to $C_T$**:
+
+$$\text{Drift term in } C_T = (r - q)(C - K C_K).$$
+
+##### Piece 4b: The diffusion integral (two integrations by parts)
+
+Start with the diffusion part of $e^{-rT}\int_K^\infty (s - K)p_T\,ds$:
+
+$$I_{\mathrm{diff}} = \frac{1}{2}e^{-rT}\int_K^\infty (s - K)\frac{\partial^2}{\partial s^2}\big[A(T,s)p(T,s)\big]\,ds.$$
+
+**First integration by parts:** Set $u = s - K$ ($du = ds$) and $dv = \frac{\partial^2}{\partial s^2}(Ap)\,ds$ (so $v = \frac{\partial}{\partial s}(Ap)$):
+
+$$\int_K^\infty (s - K)\frac{\partial^2}{\partial s^2}(Ap)\,ds = \Big[(s - K)\frac{\partial}{\partial s}(Ap)\Big]_{s=K}^{s=\infty} - \int_K^\infty \frac{\partial}{\partial s}(Ap)\,ds.$$
+
+The bracket vanishes at $s = K$ because $(K - K) = 0$, and vanishes as $s \to \infty$ by tail decay, leaving:
+
+$$-\int_K^\infty \frac{\partial}{\partial s}(Ap)\,ds.$$
+
+**Second integration by parts (fundamental theorem of calculus):** Since $\frac{\partial}{\partial s}(Ap)$ is already a derivative with respect to $s$, integrating over $s \in [K, \infty)$ evaluates directly at the endpoints:
+
+$$-\int_K^\infty \frac{\partial}{\partial s}\big[A(T,s)p(T,s)\big]\,ds = -\Big[A(T,s)p(T,s)\Big]_{s=K}^{s=\infty} = -\Big(\lim_{s\to\infty} A(T,s)p(T,s) - A(T,K)p(T,K)\Big).$$
+
+Assuming the upper tail $\lim_{s\to\infty} A(T,s)p(T,s) = 0$, this simplifies cleanly to:
+
+$$+A(T,K)p(T,K) = \sigma_{\mathrm{loc}}^2(T,K)K^2 p(T,K).$$
+
+Now multiply by $\frac{1}{2}e^{-rT}$ and substitute $e^{-rT}p(T,K) = C_{KK}$ from Move 2:
+
+$$I_{\mathrm{diff}} = \frac{1}{2}e^{-rT}\sigma_{\mathrm{loc}}^2(T,K)K^2 p(T,K) = \frac{1}{2}\sigma_{\mathrm{loc}}^2(T,K)K^2 C_{KK}.$$
+
+---
+
+#### Move 5: Combine all terms and isolate $\sigma_{\mathrm{loc}}^2(T,K)$
+
+Putting $-rC$, Piece 4a, and Piece 4b together gives Dupire's forward call PDE:
+
+$$C_T = -rC + (r - q)(C - K C_K) + \frac{1}{2}\sigma_{\mathrm{loc}}^2(T,K)K^2 C_{KK}.$$
+
+Expand the carry terms:
+
+$$-rC + (r - q)C - (r - q)K C_K = -qC - (r - q)K C_K.$$
+
+Move $-qC - (r - q)K C_K$ to the left-hand side:
+
+$$C_T + qC + (r - q)K C_K = \frac{1}{2}\sigma_{\mathrm{loc}}^2(T,K)K^2 C_{KK}.$$
+
+Finally, divide both sides by $\frac{1}{2}K^2 C_{KK}$ (where $K > 0$ and $C_{KK} > 0$):
+
+$$\boxed{\sigma_{\mathrm{loc}}^2(T,K) = \frac{2\big[C_T + qC + (r - q)K C_K\big]}{K^2 C_{KK}}.}$$
 
 **School-level intuition.** Strike curvature measures how many possible destinations are concentrated near the strike. Maturity slope measures how the option's value changes as those destinations spread over time. Dupire divides the observed spreading by the local density to infer the diffusion speed needed to reproduce the call surface.
 
 **Decoder.** $C_T$ is the maturity derivative, $C_K$ the strike slope, $C_{KK}$ strike curvature, and $\sigma_{\rm loc}$ the instantaneous percentage volatility. **Independent checks:** insert an exact constant-volatility Black–Scholes call surface and recover $\sigma_{\rm loc}=\sigma$; require $C_{KK}>0$ where division is performed; verify dimensions. This formula does *not* extend unchanged to stochastic rates, discrete dividends or jumps, and a vanilla fit does not prove barrier-price accuracy.
 
 
+### 13.0B Verification conditions for Dupire and local-volatility barrier calculations
+
+The formula $\sigma_{\mathrm{loc}}^2(T,K)=2[C_T+qC+(r-q)KC_K]/(K^2C_{KK})$ is derived for deterministic constant $r,q$, smooth arbitrage-free call prices, and a positive spot diffusion. The density identity is $C_{KK}=e^{-rT}p(T,K)$, so $C_{KK}$ must be positive where division occurs. For a constant Black–Scholes volatility surface, the formula must return that constant volatility for a range of strikes and maturities, not merely at the money. At small $C_{KK}$, numerical differentiation is ill-conditioned; smoothing is not optional in noisy data, but smoothing must preserve static no-arbitrage.
+
+**Decoder:** $C_T$ is the maturity slope of call value; $C_K$ its strike slope; $C_{KK}$ its strike curvature; $p$ the terminal risk-neutral *probability density*; $K$ the strike, $T$ maturity. **Why a teenager can follow it:** we infer how fast the probability cloud spreads by measuring how call prices bend across strikes and change across time. **Important distinction:** reproducing all vanilla marginals does not uniquely determine first-hitting probabilities. A local-volatility barrier value is model-dependent, not a theorem extracted from vanilla prices alone. Source: Dupire, *Pricing with a Smile*, Risk (1994; 2007 reprint).
 
 Real markets do not live in a flat-volatility Black–Scholes world. If you look at an option chain on any equity index or currency pair, out-of-the-money puts trade at markedly higher implied volatilities than at-the-money options (skew), and extreme wings trade higher still (smile), while the entire curve shifts across maturities (term structure). Because a barrier option's survival depends on where the underlying wanders across *both* strike/delta levels and calendar time, pretending volatility is a single constant number $\sigma$ breaks down the moment spot moves toward the barrier.
 
 ### The Modeling Ladder: From Flat Reflection to Local and Stochastic-Local Volatility
 
-To price barriers consistently with a non-flat volatility surface, desks climb a four-rung modeling ladder:
+To price barriers consistently across a skewed and term-structured volatility surface, desks climb a four-rung modeling ladder:
 
-1. **Flat-Vol Reflection (Chapters 3–4):** Quotes the option using a single $\sigma_{\text{ATM}}$ as a fast baseline pricing model (not a numeraire), ignoring the smile entirely.
+1. **Flat-Vol Reflection (Chapters 3–4):** Quotes the option using a single $\sigma_{\mathrm{ATM}}$ as a fast baseline pricing model (not a numeraire), ignoring the smile entirely.
 2. **Vanna–Volga Overlays (Section 13.2):** Bolts first- and second-order smile adjustments ($\text{Vanna}$ and $\text{Volga}$ hedged with $25\Delta$ risk reversals and butterflies) onto the flat-vol reflection price—fast, intuitive, but only an approximate static patch.
-3. **Dupire Local Volatility (This Chapter):** Replaces constant $\sigma$ with a deterministic function $\sigma_{loc}(S_t, t)$ across every spot level $S$ and time $t$ so that a single self-consistent diffusion reproduces *every* European vanilla call and put price simultaneously.
-4. **Local Stochastic Volatility / SLV (Section 14.5):** Because pure Dupire local volatility fixes future conditional smiles deterministically (and tends to flatten them over time), desks ultimately layer stochastic volatility on top of a Dupire leverage surface—or add desk "overhedge" adjustments—to capture realistic forward skew and barrier Vanna/Volga.
+3. **Dupire Local Volatility (This Chapter):** Replaces constant $\sigma$ with a deterministic function $\sigma_{\mathrm{loc}}(t, S_t)$ across every spot level $S$ and time $t$ so that a single self-consistent diffusion reproduces *every* European vanilla call and put price simultaneously.
+4. **Local Stochastic Volatility / SLV (Section 14.5):** Because pure Dupire local volatility treats future volatility dynamics as purely deterministic conditional on $(t, S_t)$—flattening forward smiles and mispricing barrier Vanna/Volga—desks ultimately layer stochastic volatility on top of a Dupire leverage surface (or add desk "overhedge" adjustments) to capture realistic spot–vol dynamics.
 
 ---
 
 ### The Local-Volatility SDE and Absorbing Backward PDE
 
-Under Dupire's framework [R6], the asset evolves as a one-factor diffusion whose instantaneous percentage volatility depends on current spot $S_t$ and time $t$:
+Under Dupire's framework [R6], the asset evolves as a one-factor diffusion whose instantaneous percentage volatility depends on time $t$ and current spot $S_t$:
 
-$$dS_t = (r - q)S_t\,dt + \sigma_{loc}(S_t, t)S_t\,dW_t. \tag{67}$$
+$$dS_t = (r - q)S_t\,dt + \sigma_{\mathrm{loc}}(t, S_t)S_t\,dW_t. \tag{67}$$
 
-**Plain English:** Volatility is no longer a single constant, nor is it a second independent random variable. Instead, it is a known "speed map" painted across the $(S, t)$ plane: wherever the price goes, it picks up the local speed assigned to that spot level and date. Because the step size depends on where the asset is, log-price increments are no longer Gaussian.
+**Plain English:** Volatility is no longer a single constant, nor is it a second independent random variable. Instead, it is a known "speed map" painted across the $(t, S)$ plane: wherever the price goes, it picks up the local speed assigned to that date and spot level. Because the step size depends on where the asset is, log-price increments are no longer Gaussian.
 
-Given a smooth, arbitrage-free European call price surface $C(K, T)$ across all strikes $K$ and maturities $T$ (with constant $r, q$), Dupire's forward formula recovers the unique local variance map:
+Given a smooth, arbitrage-free European call price surface $C(T, K)$ across all maturities $T$ and strikes $K$ (with constant $r, q$), Dupire's forward formula—derived step by step in Section 13.0A above—recovers the unique local variance map:
 
-$$\boxed{\sigma_{loc}^2(K,T) = \frac{\partial_T C + (r - q)K\partial_K C + qC}{\tfrac{1}{2}K^2\partial_{KK}C}.} \tag{68}$$
+$$\boxed{\sigma_{\mathrm{loc}}^2(T, K) = \frac{\partial_T C + (r - q)K\partial_K C + qC}{\tfrac{1}{2}K^2\partial_{KK}C}.} \tag{68}$$
 
-**Plain English:** Comparing vanilla call prices across slightly different maturities ($\partial_T C$) and slightly different strikes ($\partial_K C, \partial_{KK} C$) reveals the exact instantaneous variance required at spot $K$ and time $T$. Notice the denominator: $\partial_{KK} C = e^{-rT} p(T, K)$ is the discounted risk-neutral probability density of finishing at strike $K$. In deep out-of-the-money wings where the density becomes tiny—or if raw market quotes contain butterfly or calendar arbitrage—the denominator approaches zero or turns negative, causing $\sigma_{loc}^2$ to explode or become complex.
+**Plain English:** Comparing vanilla call prices across slightly different maturities ($\partial_T C$) and slightly different strikes ($\partial_K C, \partial_{KK} C$) reveals the exact instantaneous variance required at maturity $T$ and strike $K$. Notice the denominator: $\partial_{KK} C = e^{-rT} p(T, K)$ is the discounted risk-neutral probability density of finishing at strike $K$. In deep out-of-the-money wings where the density becomes tiny—or if raw market quotes contain butterfly or calendar arbitrage—the denominator approaches zero or turns negative, causing $\sigma_{\mathrm{loc}}^2$ to explode or become complex.
 
-Once $\sigma_{loc}(S, t)$ is calibrated, any continuously monitored knock-out option $V(t, S)$ satisfies the **backward absorbing PDE** inside the alive domain:
+Once $\sigma_{\mathrm{loc}}(t, S)$ is calibrated, any continuously monitored knock-out option $V(t, S)$ satisfies the **backward absorbing PDE** inside the alive domain:
 
-$$V_t + (r - q)S V_S + \tfrac{1}{2}\sigma_{loc}^2(S, t)S^2 V_{SS} - rV = 0, \qquad V(t, H(t)) = 0. \tag{69}$$
+$$V_t + (r - q)S V_S + \tfrac{1}{2}\sigma_{\mathrm{loc}}^2(t, S)S^2 V_{SS} - rV = 0, \qquad V(t, H(t)) = 0. \tag{69}$$
 
-**Plain English:** The option's value flows backward from its terminal payoff at $T$, diffusing at the local speed $\sigma_{loc}(S,t)$, while the absorbing wall forces $V = 0$ the instant spot touches $H(t)$.
+**Plain English:** The option's value flows backward from its terminal payoff at $T$, diffusing at the local speed $\sigma_{\mathrm{loc}}(t, S)$, while the absorbing wall forces $V = 0$ the instant spot touches $H(t)$.
 
 ### Why Reflection and Lamperti Transforms Fail to Rescue Closed Forms
 
 In log-spot coordinates $x = \ln S$, Itô's lemma converts (69) into
 
-$$V_t + \left[r - q - \tfrac{1}{2}\sigma_{loc}^2(e^x, t)\right]V_x + \tfrac{1}{2}\sigma_{loc}^2(e^x, t)V_{xx} - rV = 0.$$
+$$V_t + \left[r - q - \tfrac{1}{2}\sigma_{\mathrm{loc}}^2(t, e^x)\right]V_x + \tfrac{1}{2}\sigma_{\mathrm{loc}}^2(t, e^x)V_{xx} - rV = 0.$$
 
 Why can't we just use the mirror-image trick from Chapter 3?
-* **State-dependent speed breaks mirror symmetry:** Reflection requires that a path reflected across the wall $\ln H$ has the exact same diffusion variance and constant drift as the original path. Under Dupire, volatility above the barrier $\sigma_{loc}(H e^{+y}, t)$ differs from volatility below the barrier $\sigma_{loc}(H e^{-y}, t)$, destroying mirror symmetry.
-* **The Lamperti transform trap:** One might try stretching space via the Lamperti transform $Y(S, t) = \int^S \frac{dz}{z\,\sigma_{loc}(z, t)}$ so that $dY_t = \mu_Y(Y_t, t)\,dt + dW_t$ has unit diffusion coefficient. However, the transformed drift $\mu_Y(Y_t, t)$ still depends nonlinearly on both state $Y_t$ and time $t$, and the barrier $Y(H(t), t)$ generally curves in time—leaving us right back at a moving-boundary problem where constant-drift reflection fails (Section 7.2). Replacing $\sigma$ in the Brownian bridge (45) by a locally frozen value $\sigma_{loc}(S_0, 0)$ is therefore only a short-step numerical approximation, not an exact formula.
 
-**Companion solver note:** The notebook implements a tridiagonal implicit-Euler finite-difference solver in log space for (69). It assumes a fixed lower barrier and uses an approximate upper-domain boundary; the scheme is first-order in time and should be checked for positivity and grid refinement. With a *constant* local-vol function ($\sigma_{loc} \equiv \sigma_0$), it converges to the exact reflection price from Chapter 4. With a nonconstant local-vol surface, it supplies a clean deterministic benchmark, though **not** a full production calibration engine.
+* **State-dependent speed breaks mirror symmetry:** Reflection requires that a path reflected across the wall $\ln H$ has the exact same diffusion variance and constant drift as the original path. Under Dupire, volatility above the barrier $\sigma_{\mathrm{loc}}(t, H e^{+y})$ differs from volatility below the barrier $\sigma_{\mathrm{loc}}(t, H e^{-y})$, destroying mirror symmetry.
+
+* **The Lamperti transform trap:** One might try stretching space to equalize the diffusion speed everywhere via the **Lamperti transform**:
+
+  $$Y_t = \Phi(t, S_t) = \int_{S_{\mathrm{ref}}}^{S_t} \frac{dz}{z\,\sigma_{\mathrm{loc}}(t, z)},$$
+
+  where $S_{\mathrm{ref}} > 0$ is a fixed reference spot. Because $\frac{\partial \Phi}{\partial S} = \frac{1}{S\,\sigma_{\mathrm{loc}}(t, S)}$, applying Itô's lemma to $\Phi(t, S_t)$ cancels the state-dependent volatility in the Brownian term ($\frac{\partial \Phi}{\partial S}\,\sigma_{\mathrm{loc}}(t, S_t)S_t\,dW_t = dW_t$), producing unit diffusion:
+
+  $$dY_t = \mu_Y(t, Y_t)\,dt + dW_t, \qquad \mu_Y(t, Y_t) = \left.\left[\frac{\partial \Phi}{\partial t} + (r - q)S\frac{\partial \Phi}{\partial S} + \frac{1}{2}\sigma_{\mathrm{loc}}^2(t, S)S^2\frac{\partial^2 \Phi}{\partial S^2}\right]\right|_{S = \Phi^{-1}(t, Y_t)}.$$
+
+  However, two obstacles still prevent a closed-form reflection solution:
+  1. **Nonlinear state- and time-dependent drift:** Even though the diffusion coefficient is now $1$, the transformed drift $\mu_Y(t, Y_t)$ still depends nonlinearly on both time $t$ (through $\partial_t \Phi$ whenever $\sigma_{\mathrm{loc}}$ varies with calendar time) and state $Y_t$ (through $\partial_{SS}\Phi = -\frac{\sigma_{\mathrm{loc}} + S\,\partial_S\sigma_{\mathrm{loc}}}{S^2\sigma_{\mathrm{loc}}^2}$).
+  2. **A moving, curved barrier:** Even if one changes measure to absorb $\mu_Y(t, Y_t)$ into a driftless Brownian motion, the barrier $H(t)$ maps in $Y$-coordinates to $b(t) = \Phi\big(t, H(t)\big)$, which moves and curves in time $t$ (both from any time dependence in $\sigma_{\mathrm{loc}}$ and any time variation in $H(t)$). Constant-drift reflection requires a flat, time-invariant wall—so a curved moving boundary in $Y$-space still requires a PDE, numerical grid, or boundary-hitting method rather than a closed-form mirror image (Section 7.2).
+
+  Replacing $\sigma$ in the Brownian bridge (45) by a locally frozen value $\sigma_{\mathrm{loc}}(0, S_0)$ is therefore only a short-step numerical approximation, not an exact formula.
+
+**Companion solver note:** The notebook implements a tridiagonal implicit-Euler finite-difference solver in log space for (69). It assumes a fixed lower barrier and uses an approximate upper-domain boundary; the scheme is first-order in time and should be checked for positivity and grid refinement. With a *constant* local-vol function ($\sigma_{\mathrm{loc}} \equiv \sigma_0$), it converges to the exact reflection price from Chapter 4. With a nonconstant local-vol surface, it supplies a clean deterministic benchmark, though **not** a full production calibration engine.
 
 ---
 
@@ -2445,7 +3552,7 @@ Two models can reproduce the exact same European vanilla call surface $C(K,T)$ y
 
 #### 1. Why the Reflection Formula Remains the Quoting "Lingua Franca" on Bloomberg
 
-With dozens of competing local-vol, stochastic-vol, and SLV models across banks, interdealer brokers and trading terminals (such as Bloomberg's `OVML` FX option pricer) need a standardized translation layer so two desks can agree on a price without arguing over PDE grids.
+Every bank has its own flavor of local-vol, stochastic-vol, or SLV model, so interdealer brokers and trading screens (like Bloomberg's OVML for FX options) act as a common translator. Two desks can quote and agree on a price without arguing over whose PDE grid or calibration tweak is "right"—the exact same role Black–Scholes implied volatility plays for plain vanillas. Pretending a trader actually prices complex options with plain Black–Scholes is a joke.
 
 * **TV (Theoretical Value) in Black–Scholes Reflection:** On FX exotic desks, dealers first compute the constant-volatility reflection price (Chapter 4) using the ATM implied volatility $\sigma_{\text{ATM}}$. Just as implied volatility is a quoting convention for vanillas rather than a belief that volatility is constant, **reflection-based theoretical value may be used as a model benchmark or quotation reference on particular desks; it is not a numeraire and is not a universal market convention** on Bloomberg screens.
 * **Three Liquid Smile Pillars:** To move from flat-vol TV to a market-clearing price, FX desks anchor the smile to three liquid benchmark quotes per tenor:
@@ -2512,7 +3619,32 @@ where $\beta_{\text{BGK}} = -\frac{\zeta(1/2)}{\sqrt{2\pi}} \approx 0.582597$, $
 
 # 14. SABR: a second random engine enters the room
 
-### 🔍 Chapter Decoder: Jargon, Intuition & Mathematical Anatomy
+> **Following the Brownian rabbit | Chapter 14: A second random dial changes the journey.**  
+> In SABR and SLV the underlying and volatility factor jointly determine first passage. The probability event remains simple, but its evaluation is now full-state and generally two-dimensional. A vanilla smile fit is not a barrier-survival validation. **Try:** Appendix K.8.2–K.8.3. **Next:** Chapter 15 asks what the same event means across real asset-class conventions.
+
+---
+
+### Probability-to-method laboratory: Chapter 14
+
+**1. What are we counting?** The relevant path/terminal condition is $\{F_T > K,\, \tau_L > T\}$. Before calculating, decide which outcomes are mutually exclusive, and whether a touch at the boundary counts as a hit. Draw a probability pie under one specified measure; never combine percentages from different numeraires.
+
+**2. What would direct integration calculate?** The natural mathematical object is
+
+$$V_0 = P(0,T)\iint g(F)\,p_{\mathrm{alive}}(T,F,\alpha)\,dF\,d\alpha.$$
+
+Here the symbols inherit the chapter's model definitions. The expression is a **model-specific starting point**, not a universal closed form: it assumes the displayed joint surviving transition density, conditional expectation, or transition operator is actually available and is consistent with the contract.
+
+**3. In ordinary language.** In SABR the walker carries a randomly changing speed dial. In SLV the speed dial also depends on the street. A terminal smile does not reveal which paths crossed a barrier, so a one-dimensional vanilla density is generally insufficient.
+
+**4. When can we do this analytically?** For constant-coefficient GBM, Gaussian densities and reflection may yield closed forms. Otherwise, the obstacle is usually a missing killed transition law, nonconstant coefficients, an additional state, a moving boundary, or stochastic discounting. We must say which obstacle applies before choosing Monte Carlo, QUAD, a PDE, Fourier inversion, or a research approximation.
+
+**5. What must we test?** Use a model-consistent measure and payoff numeraire; retain both state variables and correlation. Test the constant-volatility limit ($\nu \to 0$) before accepting a barrier result.
+
+**6. Follow the rabbit.** Appendix K.8.2–K.8.3; Chapter 20 for research comparisons.
+
+---
+
+### Chapter Decoder: Jargon, Intuition & Mathematical Anatomy
 
 #### Before the Jargon: Why Does This Idea Exist?
 
@@ -2520,320 +3652,166 @@ where $\beta_{\text{BGK}} = -\frac{\zeta(1/2)}{\sqrt{2\pi}} \approx 0.582597$, $
 
 **Build it from what we already know.** Write a forward SDE and a second SDE for volatility. Their Brownian shocks have correlation $\rho$. Applying two-variable Itô gives one curvature term for each state and one mixed derivative for their covariance. The CEV exponent $\beta$ controls how price level scales the forward shock; $\nu$ controls how volatile volatility itself is. SLV adds a leverage map whose conditional variance is calibrated to vanilla marginals.
 
-**How it fits the earlier mathematics, and what changes.** The new two-state process can still be Markov in the **joint** state $(F,\alpha)$, though forward alone is generally insufficient. Heston, Bates and rough models change variance, jumps or memory in distinct ways. A vanilla smile fit is not a barrier fit, and the chapter’s research solvers retain documented convergence limitations.
-
+**How it fits the earlier mathematics, and what changes.** The new two-state process is Markov in the **joint** state $(F,\alpha)$, even though the forward $F$ alone is generally non-Markovian. Heston, Bates, and rough models change variance, jumps, or memory in distinct ways. A vanilla smile fit is not a barrier fit, and the chapter's research solvers retain documented convergence limitations.
 
 **The Big Picture (Plain-English Summary):**
-Volatility now has its own random coin flip correlated with the stock; calibration to vanilla smiles alone doesn't pin down barrier prices because different mixes of local vs. stochastic vol hit walls differently. Building on Chapter 13, this chapter adds the next layer of mathematical or practical machinery. The goal is to connect the contractual question to a precise mathematical object without mistaking an approximation for an identity.
+Volatility now has its own random coin flip correlated with the stock; calibration to vanilla smiles alone doesn't pin down barrier prices because different mixes of local vs. stochastic vol hit walls differently. Building on Chapter 13, this chapter adds the next layer of mathematical and numerical machinery, connecting the contractual survival event to a two-state pricing problem without mistaking an approximation for an identity.
 
 #### 1. New Jargon & Mathematical Dictionary
+
 | Jargon / Symbol | Layman Intuition | Mathematical Definition & Role in This Chapter |
 | :--- | :--- | :--- |
-| **Stochastic Volatility (αt​)** | Stochastic alpha is a random instantaneous volatility factor. | Stochastic alpha is a random instantaneous volatility factor. |
-| **Spot-Vol Correlation (ρ)** | Rho measures correlation between forward and volatility shocks. | Rho measures correlation between forward and volatility shocks. |
-| **CEV (β)** | Beta controls the constant-elasticity-of-variance backbone. | Beta controls the constant-elasticity-of-variance backbone. |
-| **Mixed Derivative (∂xy​V)** | The mixed derivative captures covariance in a two-state pricing PDE. | The mixed derivative captures covariance in a two-state pricing PDE. |
-| **Gyöngy's Theorem** | Gyöngy projection matches one-time marginals under theorem hypotheses. | Gyöngy projection matches one-time marginals under theorem hypotheses. |
-| **SLV Leverage Function L(S,t)** | The SLV leverage function scales stochastic variance to target local variance. | The SLV leverage function scales stochastic variance to target local variance. |
-| **Heston / Bates / Rough-Heston** | Heston models stochastic variance, Bates adds jumps, and rough Heston adds memory. | Heston models stochastic variance, Bates adds jumps, and rough Heston adds memory. |
+| **Stochastic Volatility ($\alpha_t$)** | The speed dial on the random walk is itself jittering randomly over time. | Random instantaneous volatility factor obeying $d\alpha_t = \nu\alpha_t\,dW_t^{(2)}$ under the forward measure. |
+| **Spot–Vol Correlation ($\rho$)** | Whether a price drop tends to happen at the exact same moment volatility spikes. | Instantaneous correlation $d\langle W^{(1)}, W^{(2)}\rangle_t = \rho\,dt \in (-1,1)$ between forward and volatility shocks. |
+| **CEV Backbone ($\beta$)** | Controls whether percentage volatility stays constant ($\beta=1$), dollar volatility stays constant ($\beta=0$), or something in between. | Constant-elasticity-of-variance exponent in $dF_t = \alpha_t F_t^\beta\,dW_t^{(1)}$, setting the backbone skew as $F_t$ moves. |
+| **Mixed Derivative ($V_{F\alpha}$)** | Captures how price and volatility bend *together* when both move on the same shock. | Cross partial derivative $\partial^2 V / (\partial F\,\partial \alpha)$ entering the 2D PDE with coefficient $\rho\nu\alpha^2 F^\beta$. |
+| **Gyöngy's Theorem** | Any multi-factor stochastic-vol model can be projected onto a 1D local-vol "shadow" that matches all vanilla option prices—but loses path/barrier fidelity. | Theorem showing that $\sigma_{\mathrm{loc}}^2(t, K) = \mathbb{E}[\alpha_t^2 F_t^{2\beta-2} \mid F_t = K]$ reproduces all 1D marginal distributions of $F_t$. |
+| **SLV Leverage Function $L(t, S)$** | A local-vol "correction multiplier" bolted onto stochastic volatility so the hybrid matches today's vanilla smile *and* keeps realistic future vol dynamics. | Deterministic surface scaling stochastic volatility in $dS_t = (r-q)S_t\,dt + L(t, S_t)\sigma_t S_t\,dW_t^{(1)}$ to match Dupire variance. |
+| **Heston / Bates / Rough-Heston** | Alternative stochastic-volatility engines: mean-reverting variance (Heston), plus sudden price jumps (Bates), or long-memory fractional shocks (Rough). | Distinct multi-factor variance/jump processes used across equity and rates desks alongside SABR. |
 
 #### 2. Step-by-Step Mathematical Demystification
-- **Physical / Probabilistic Intuition:** Volatility now has its own random coin flip correlated with the stock; calibration to vanilla smiles alone doesn't pin down barrier prices because different mixes of local vs. stochastic vol hit walls differently.
-- **Reading the Core Formula Left-to-Right:** Forward F and volatility alpha each receive a random shock; beta controls the forward backbone, nu volatility-of-volatility, and rho their correlation. The final term is the mixed curvature induced by shared shocks.
-- **The #1 Practitioner & Numerical Trap:** Hagan vanilla implied volatility is not a barrier first-passage law. Positivity of a discretized transition does not prove convergence; check Black limit, correlated mixed stencil and volatility boundaries.
+
+* **Physical / Probabilistic Intuition:** Volatility now has its own random coin flip correlated with the stock; calibration to vanilla smiles alone doesn't pin down barrier prices because different mixes of local vs. stochastic vol hit walls differently.
+* **Reading the Core Formula Left-to-Right:** Forward $F_t$ and volatility $\alpha_t$ each receive a random Brownian shock; $\beta$ controls the forward backbone, $\nu$ volatility-of-volatility, and $\rho$ their correlation. In the pricing PDE generator $\mathcal{L}V$, the final cross term $\rho\nu\alpha^2 F^\beta V_{F\alpha}$ is the mixed curvature induced by shared shocks.
+* **The #1 Practitioner & Numerical Trap:** Hagan vanilla implied volatility is not a barrier first-passage law. Positivity of a discretized transition does not prove convergence; always check the Black limit ($\nu \to 0, \beta = 1$), the correlated mixed stencil, and the volatility boundaries.
 
 **Core mathematical anatomy (notation consistent with this chapter):**
 
 $$
-\begin{aligned}dF_t&=\alpha_tF_t^{\beta}\,dW_t^1,\\d\alpha_t&=\nu\alpha_t\,dW_t^2,\\d\langle W^1,W^2\rangle_t&=\rho\,dt,\\\mathcal L_{F\alpha}V&=\rho\nu\alpha^2F^{\beta}V_{F\alpha}.\end{aligned}
+\begin{aligned}
+dF_t &= \alpha_t F_t^{\beta}\,dW_t^{(1)}, \\
+d\alpha_t &= \nu\alpha_t\,dW_t^{(2)}, \\
+d\langle W^{(1)}, W^{(2)}\rangle_t &= \rho\,dt, \\
+\mathcal{L}V &= \tfrac{1}{2}\alpha^2 F^{2\beta}V_{FF} + \rho\nu\alpha^2 F^{\beta}V_{F\alpha} + \tfrac{1}{2}\nu^2\alpha^2 V_{\alpha\alpha}.
+\end{aligned}
 $$
 
-**Symbol-by-symbol checkpoint:** Read every variable using the definitions in the dictionary above and the chapter below. Check the pricing measure, units, survival event, maturity and boundary conditions before reusing this equation in a different model.
-
-
-### 14.0L The craft of quantitative modelling: where the hair-pulling begins
-
-> **A mathematical proof tells us what must be true under its assumptions. It does not promise that our first numerical implementation will reproduce it.**
-
-Quantitative modelling is both a science and a craft. The science supplies probability measures, stochastic calculus, boundary conditions, existence arguments, and exact limiting identities. The craft is choosing representations, grids, quadratures, transformations, tolerances, and diagnostics that make those identities numerically accessible. Neither substitutes for the other. A beautiful equation can be implemented badly; a stable-looking price can solve the wrong problem.
-
-This chapter deliberately preserves our real development history. We began with a two-dimensional SABR PDE. Its mixed-derivative stencil lacked a straightforward positivity guarantee, and the artificial boundaries needed more justification. We tried a positive Markov transition matrix. Its entries were nonnegative, yet its Black-limit prices **did not converge** under fixed-grid time refinement: at 96 steps it returned about 8.37322 against a benchmark near 7.87659. We added bridge survival weights, but these corrected a different issue: crossings between endpoints. We used an exact Black-limit fallback, which restored the known special case **without repairing** the general solver. Monte Carlo with paired paths gave more stable comparisons, but sampling compatibility was not a proof of unbiased continuous-SABR pricing. We therefore changed the decomposition itself, conditioning on volatility paths and integrating the remaining one-dimensional killed Gaussian transition. Spatial refinement was encouraging, but still imperfect. Finally, a near-wall cancellation risk led us to factor the reflection kernel and use `expm1`, passing local survival-integral tests. This last result verifies the local kernel, **not** the entire hybrid pricing engine.
-
-#### What readers should learn from this sequence
-
-1. **State the theorem and its assumptions.** Exactness belongs to a particular model, monitoring convention, payoff currency, and measure.
-2. **Build the simplest independent benchmark first.** The $\nu=0$ Black barrier case was more revealing than attractive stochastic-volatility outputs.
-3. **Separate errors.** Model error, barrier-monitoring bias, time stepping, quadrature, boundary truncation, and Monte Carlo noise are not interchangeable.
-4. **Change one numerical axis at a time.** A coupled refinement can conceal the source of an error; positivity alone cannot establish convergence.
-5. **Do not cosmetically fix failed mathematics.** Clipping a negative probability or forcing a price into bounds can hide the symptom rather than cure the scheme.
-6. **Preserve failed experiments.** Keep parameters, random seeds, reference values, errors, and the exact version of the code. A failure is evidence, not embarrassment.
-7. **Be willing to change representation.** Conditional expectation and killed-kernel quadrature changed the problem's numerical structure instead of adding more patches to a fragile two-dimensional stencil.
-8. **Use explicit release gates.** A passed unit test is not a production model approval. Independent implementation, stress testing, model-risk review, and governance remain separate obligations.
-
-#### A practical research notebook contract
-
-For each experiment, record: **hypothesis; mathematical identity or limiting case; implementation; parameter set; numerical resolution; expected result; observed result; uncertainty; pass/fail; diagnosis; next experiment.** Never replace an earlier failed output with a later successful one without retaining the historical record. When an error source remains unknown, say *unknown* rather than manufacturing an explanation.
-
-**For a younger reader:** solving a differential equation on paper is like designing a bridge. Writing a numerical solver is like building that bridge out of real materials, with finite measurements and imperfect tools. The design equations matter enormously, but the structure still needs load tests. Some of the most useful learning begins when the first test fails.
-
-**For the practicing quant:** the hair-pulling usually starts after the theorem. That is not evidence that mathematical rigor is unimportant. It is precisely why proofs, independent benchmarks, numerical analysis, and engineering discipline must work together. The art is choosing the right approximation; the science is showing what it actually computes and how far its answer can be trusted.
-
-**Decoder:** $\nu$ is SABR volatility of volatility; *Black limit* means constant volatility when $\nu=0$ in lognormal SABR; *killed kernel* is a transition density that excludes barrier-hit paths; *convergence* means the approximation approaches a specified target as numerical errors are controlled. A near-zero change between two numerical prices is not, by itself, convergence.
-
-
-
-### 14.0K Stable killed-kernel evaluation near the barrier
-
-The reflected Gaussian formula in Section 14.0J subtracts two nearly equal exponentials near the absorbing wall. That is mathematically correct but can lose significant floating-point digits. Instead, factor out the unrestricted Gaussian. For log-distances $x,y>0$, conditional mean increment $m$ and variance $v>0$,
-
-$$p^A(y\mid x)=\frac{e^{-(y-x-m)^2/(2v)}}{\sqrt{2\pi v}}\left[1-e^{-2xy/v}\right].$$
-
-**Derive the factor:** divide the weighted reflected term by the unrestricted Gaussian. The exponent difference is $-2xy/v$; the conditional drift $m$ cancels. Evaluate the bracket as `-np.expm1(-2*x*y/v)` rather than subtracting `1-np.exp(...)`. This avoids catastrophic cancellation when $2xy/v$ is tiny. The resulting expression is nonnegative without clipping; it is zero at either absorbing boundary. **Everyday intuition:** rather than subtracting two almost identical large numbers, compute their small difference directly using a numerical function designed for that purpose.
-
-The new self-contained notebook function `killed_gaussian_stable` has been independently checked by integrating its density against the closed-form survival probability for nine starting-distance/drift combinations, and by testing positive finite values very near the wall. The tests passed at absolute tolerance $10^{-10}$ for the nine integrals. **Scope:** this establishes a stable kernel calculation for a single constant-coefficient conditional interval. It does not prove convergence of the outer SABR volatility-path approximation, the finite-domain quadrature, or the complete continuously monitored barrier price.
-
-**Decoder:** $x,y$ are distances above the log barrier, $m$ is conditional mean log increment, $v$ its variance, and $p^A$ is the absorbing transition density. When $v\to0$, the limiting deterministic transition needs separate treatment; the function intentionally rejects nonpositive variance.
-
-
-
-### 14.0J Why we changed numerical strategy: conditional Monte Carlo and killed Gaussian quadrature
-
-**The development record, not a retrospective success story.** We first used a two-dimensional SABR finite-difference PDE. Its centred mixed-derivative stencil had negative off-diagonal coefficients, and its volatility and distant-forward boundaries were not independently justified. We then tried a nonnegative Gaussian-transition matrix: although the discrete transition weights were positive, the $\nu=0$ Black-limit time-refinement test failed, with the 96-step value 8.37322 against the exact 7.87659. A frozen-volatility Brownian-bridge weighting fixed an important *monitoring approximation* but not the grid-convergence failure. A guarded exact Black fallback restored the known limit without repairing the stochastic-volatility solver. Finally, ordinary and paired Monte Carlo showed statistically compatible prices in selected cases, but neither gave an independently certified continuous SABR first-passage value. These are distinct failures and successes; none should be erased by the new method.
-
-**The change of strategy.** Rather than discretise the entire correlated two-dimensional PDE, condition on the volatility-driving Brownian path. Under beta-one SABR and the chosen forward measure,
-
-$$\frac{dF_t}{F_t}=\alpha_t\,dW_t^F,\qquad d\alpha_t=\nu\alpha_t\,dW_t^\alpha,\qquad dW_t^F=\rho\,dW_t^\alpha+\sqrt{1-\rho^2}\,dW_t^\perp.$$
-
-The last Brownian motion is independent of the volatility driver. Itô's lemma and integration give
-
-$$X_T=X_0-\tfrac12I_T+\rho J_T+\sqrt{1-\rho^2}\int_0^T\alpha_t\,dW_t^\perp,$$
-
-where $X_t=\log F_t$, $I_T=\int_0^T\alpha_t^2dt$, and $J_T=\int_0^T\alpha_t\,dW_t^\alpha$. Conditional on the **full volatility-driving path**, the final stochastic integral is Gaussian with mean zero and variance $(1-\rho^2)I_T$. Thus a source of randomness can be integrated out rather than simulated. For $\nu>0$, the volatility SDE also yields $J_T=(\alpha_T-\alpha_0)/\nu$, because $d\alpha_t=\nu\alpha_t dW_t^\alpha$; no extra drift term belongs in this identity. At $\nu=0$, $\alpha$ is constant but $J_T=\alpha_0W_T^\alpha$ is still random when conditioning on the driving Brownian path. These statements concern the terminal conditional law; a barrier additionally depends on the conditional **entire path**.
-
-**Stepwise conditional approximation.** On an interval of length $h$, freeze volatility at $a_i$, simulate the volatility-driver increment $\Delta W_i^\alpha$, and approximate the conditional log-forward increment by
-
-$$m_i=-\tfrac12a_i^2h+\rho a_i\Delta W_i^\alpha,\qquad v_i=(1-\rho^2)a_i^2h.$$
-
-Conditional on the sampled increments, approximate the residual log-forward movement as Brownian with constant drift $m_i/h$ and variance rate $v_i/h$. Its exact **within-that-approximating-model** killed transition density above a lower log barrier $b$ is
-
-$$k_i^A(y\mid x)=\frac{1}{\sqrt{2\pi v_i}}\left[\exp\left(-\frac{(y-x-m_i)^2}{2v_i}\right)-\exp\left(-\frac{2m_i(x-b)}{v_i}\right)\exp\left(-\frac{(y+x-2b-m_i)^2}{2v_i}\right)\right],\quad x,y>b.$$
-
-The second term is the weighted reflection image. It removes paths that touch and recover *inside the frozen conditional interval*. Define the one-dimensional backward operator
-
-$$({\cal K}_if)(x)=\int_b^\infty f(y)k_i^A(y\mid x)dy.$$
-
-Compose the operators for all intervals, apply the terminal payoff, and average over outer volatility-driver paths. This is a **Monte Carlo outer loop + one-dimensional killed-kernel quadrature inner loop**. The prototype `sabr_conditional_killed` uses uniform midpoint quadrature on a finite log-price interval. It does **not** implement the full heat-potential/Volterra solver of Lipton and Sepp, and the sampled increment approximation does not reproduce the exact conditional drift trajectory within each interval. Therefore its continuously monitored SABR result is still approximate.
-
-**Why this helps.** The original PDE had to move a probability cloud across a two-dimensional grid while enforcing a barrier. The new method simulates one stochastic driver and integrates the remaining Gaussian probability on a one-dimensional alive domain. The killed kernel embeds within-step absorption, so there is no need to invent a negative-probability mixed-derivative stencil. But a positive kernel and a plausible price still do not prove convergence.
-
-**Independent Black-limit evidence.** With $F_0=K=100$, $H=80$, $T=1$, $\alpha_0=0.2$, $\nu=\rho=0$, and an undiscounted forward-measure payoff, the exact killed-Gaussian benchmark is 7.876586685724. The new midpoint quadrature returned **7.88929667**, **7.87843404**, and **7.87573405** at 80, 160, and 320 log-grid cells, respectively. Absolute errors were about **0.0127100**, **0.00184735**, and **0.000852635**. With constant coefficients, results were nearly unchanged across 4, 8, and 16 time slices for each grid size. This is useful spatial-refinement evidence but **not a demonstrated asymptotic convergence order**, and the remaining error is too large for production pricing. The full nine-case record is supplied in `CONDITIONAL_HYBRID_TESTS.json`.
-
-**Math decoder:** $F$ forward price, $\alpha$ stochastic volatility, $\nu$ volatility-of-volatility, $\rho$ shock correlation, $W^\perp$ independent Brownian driver, $I_T$ integrated variance, $J_T$ correlated stochastic integral, $m_i$ conditional log increment, $v_i$ residual conditional variance, $b$ lower log barrier, $k_i^A$ killed transition density, and $\mathcal K_i$ the surviving continuation-value operator. **School-level intuition:** instead of throwing dice for two kinds of uncertainty, throw dice for volatility and calculate the remaining range of price outcomes by weighted integration. The mirror term removes paths that hit the wall during each simplified step.
-
-**Remaining gates:** separately refine volatility-path time steps, quadrature cell count, quadrature order, upper domain, and outer Monte Carlo paths; compare the $\rho=0$ time-change solution, the $\nu=0$ exact Black result, and an independent correlated-volatility solver; control kernel cancellation near the wall; test near-wall/high-$\nu$/high-$|\rho|$ cases. Until these are met, the hybrid is a **research implementation**, not a production model.
-
-**Primary research connection:** Lipton, A. and Sepp, A. (2022), *Toward an efficient hybrid method for pricing barrier options on assets with stochastic volatility*, arXiv:2202.07849, https://arxiv.org/abs/2202.07849. Their conditional heat-potential approach motivates this architecture; the present finite-grid midpoint implementation is a different, simpler numerical approximation and must not be described as their verified algorithm.
-
-
-
-### 14.0I Paired time refinement with common Brownian paths
-
-To distinguish **time-step bias** from ordinary Monte Carlo noise, simulate one fine Brownian path and construct its coarser increments by summing adjacent fine increments. This ensures the 32-, 64-, and 128-step calculations experience the **same underlying Brownian shocks**, rather than unrelated simulations. For each path, subtract the coarse weighted payoff from the fine weighted payoff, then compute the mean and standard error of those *paired differences*. This is usually much more informative than subtracting two independently noisy sample means.
-
-The companion `sabr_coupled_refinement.py` performed 80,000 common-path comparisons for beta-one SABR, $F_0=K=100$, lower wall $80$, $T=1$, $\alpha_0=0.2$, $\rho=-0.3$. For $\nu=0.35$, the 32-, 64-, and 128-step estimates were **7.80262635**, **7.80019293**, and **7.80193025**. The paired 32-to-64 change was **-0.00243341** with standard error **0.00236380**; the 64-to-128 change was **+0.00173732** with standard error **0.00168109**. Neither change is distinguishable from zero at a conventional two-standard-error threshold. At $\nu=0$, the paired changes were **-0.00031940 ± 0.00082246** and **-0.00086420 ± 0.00073346**, respectively, where the ± quantities are one standard error.
-
-**What this establishes:** the sampled time-step changes are small relative to their paired sampling uncertainty in this parameter case. **What it does not establish:** a proven convergence rate, absence of common bias across all time steps, exact stochastic-volatility intrastep survival, or correctness of the separate grid PDE. The frozen-volatility bridge and Euler log-forward approximations still need independent error analysis. **Decoder:** $\nu$ is vol-of-vol; *paired standard error* measures uncertainty in the difference between two approximations on the same random paths. **Intuition:** compare two maps using the same journey rather than comparing two different journeys and blaming the maps for the difference.
-
-
-
-### 14.0H Independent path simulation with statistical error bars (research-only)
-
-The companion `sabr_mc_validation.py` provides a separately constructed path simulation of beta-one SABR. It simulates the log-volatility process with its exact per-step increment and the log-forward process with frozen starting volatility; it applies the conditional Brownian-bridge survival factor to each simulated interval. The resulting estimator is a **continuous-barrier approximation**, not an exact stochastic-volatility first-passage simulator. The sample standard deviation of weighted payoffs divided by the square root of the number of paths estimates **sampling error only**, not discretisation bias.
-
-At $F_0=K=100$, lower wall $80$, $T=1$, initial volatility $0.2$, correlation $-0.3$, and 120,000 paths, the $\nu=0$ runs with 16, 32, 64, and 128 steps yielded prices **7.88884, 7.84352, 7.90799, and 7.93518**; their respective standard errors were approximately **0.03793, 0.03777, 0.03794, and 0.03799**. All four are within two estimated standard errors of the independently integrated continuous Black reference **7.876586685724**. This supports the *sampled Black-limit statistical compatibility*, not strict convergence. The $\nu=0.35$ results are in `MASTER11_SABR_MC_RESULTS.json`; they lack an independent exact SABR reference. One seed and fixed path count cannot isolate temporal bias. Domain convergence is inapplicable to this unbounded path simulation, but remains outstanding for the existing grid solvers.
-
-**Operational gate:** do not label either grid solver or this Monte Carlo estimator production-certified. Required further evidence includes a stable time-refinement extrapolation with statistical confidence intervals, a second independent SABR method, strong-vol-of-vol and near-barrier stress tests, variance controls, discount/numeraire reconciliation, independent code review, and formal model-risk approval. **Intuition:** an estimate with an error bar can agree with the right answer without proving its algorithm becomes exact when refined. **Decoder:** $\nu$ is vol-of-vol; standard error quantifies finite-sample uncertainty, not mathematical approximation error.
-
-
-
-### 14.0G Correct the Black-limit numerical branch without disguising the failed SABR solver
-
-The original positive bridge transition approximation **failed** the $\nu=0$ refinement gate (Section 14.0F). We therefore preserve that failure as evidence and introduce a separately named **guarded research entry point**, `sabr_ko_guarded`. For the exact constant-volatility case $\nu=0$, it evaluates the GBM killed transition density by adaptive quadrature with an explicitly split strike kink. For $\nu>0$ it delegates to the existing experimental frozen-volatility bridge scheme, which remains *uncertified*. This is a model-consistent analytical fallback, **not a repair of the SABR time-stepping algorithm**.
-
-For a lower wall in log-distance coordinates $x=\log(F_0/H)>0$, $y>0$, and zero-drift forward price, the log drift is $\mu=-\alpha^2/2$. The exact killed density is
-
-$$p^A(T,y\mid x)=\frac{e^{-(y-x-\mu T)^2/(2\alpha^2T)}-e^{-2\mu x/\alpha^2}e^{-(y+x-\mu T)^2/(2\alpha^2T)}}{\alpha\sqrt{2\pi T}}.$$
-
-Integrating $\max(He^y-K,0)$ (or the put payoff) against this density gives the **undiscounted** continuously monitored barrier value in the $T$-forward measure. The upper-wall version uses the reflected coordinate $-\log(F/H)$ and opposite log drift. The code integrates over a conservative finite Gaussian tail rather than passing an exponentially growing payoff to an infinite-range quadrature, which can otherwise encounter floating-point overflow. Tail cutoff, quadrature tolerance, payment currency and numeraire remain explicit limitations.
-
-**Verified example:** $F_0=K=100$, $H=80$, $\alpha=20\%$, $T=1$, $\nu=0$ gives an undiscounted down-and-out call value approximately **7.876586685724**, agreeing with the independent killed-density benchmark to within $5\times10^{-12}$ in this case. The original failed 12/24/48/96-step prices are retained in Section 14.0F. **No production-level SABR validation is claimed.**
-
-**Intuition:** When volatility stops moving, we already know the exact Brownian survival mathematics. Use it instead of forcing an inaccurate numerical approximation to pretend it has converged. **Decoder:** $\nu$ is volatility of volatility, $\alpha$ constant volatility in the limit, $p^A$ surviving probability density, $H$ barrier and $K$ strike.
-
-
-
-### 14.0F Independent Black-limit regression: failed convergence gate
-
-The bridge-weighted SABR comparator has now been tested at $\nu=0$ against an independently integrated killed Black log-forward density. The analytical down-and-out call reference is **7.876586685728359** for $F_0=K=100$, $H=80$, $\alpha=0.2$, $T=1$, with zero forward drift and no discount factor. With 80 forward intervals, 8 volatility intervals, five Gaussian quadrature nodes per dimension, and a fixed artificial domain, time steps 12, 24, 48, and 96 returned respectively **7.92644448, 8.00020872, 7.95865728, and 8.37322102**. Errors are not monotone; the 96-step error is about **0.49663**.
-
-**This fails the Black-limit time-refinement acceptance gate.** The numerical comparator remains an educational research prototype, not a validated continuous SABR barrier pricer. The positive transition matrix and bridge/end-point ordering are true structural properties of the discrete construction, but do not imply consistency or convergence. Fixed Gaussian quadrature order and fixed spatial grid can interact strongly with shrinking transition variance; artificial boundary clamping and interpolation can also bias results. Before any production claim, independently refine quadrature order, spatial dimensions, time steps and domains, and demonstrate stable convergence to Black at $\nu=0$ and independent stochastic-volatility benchmarks at $\nu>0$.
-
-**Decoder:** $\nu$ is volatility-of-volatility; setting it to zero freezes the volatility factor. *Nonmonotone* means that more time steps do not consistently bring the estimate closer to the reference. **Intuition:** taking smaller steps does not guarantee a better journey if the map grid and how we approximate each step are too coarse.
-
-
-
-### 14.0E Brownian-bridge monitoring correction: a tested approximation, not certification
-
-For frozen log-forward volatility $a=e^z$ during one time step $h$, conditional on two surviving log-forward endpoints $x,x'$, the probability of no crossing of a constant log barrier $b$ is $1-\exp[-2(x-b)(x'-b)/(a^2h)]$ for a lower barrier (replace distances by $b-x,b-x'$ for an upper barrier). Multiplying each positive quadrature transition weight by this factor accounts for intrastep crossings **exactly for the frozen-coefficient Brownian bridge**, not for the original stochastic-volatility SABR diffusion. Since the factor lies in $[0,1]$, the transition operator remains nonnegative and sub-stochastic. This also gives a pathwise ordering of bridge-weighted and endpoint-only discrete approximations for nonnegative payoffs.
-
-The companion `sabr_ko_bridge_positive` implements the correction. Nine illustrative comparisons over three correlations and three coupled grids showed bridge prices below endpoint-only prices in every case. These runs are **not a grid-convergence proof**: all three discretization axes changed simultaneously, the far-field domain remained fixed, and Gaussian order was fixed at three. Under stochastic volatility, the within-step bridge is only a local frozen-volatility approximation; a consistent continuous-monitoring error analysis must be established separately.
-
-**Intuition:** looking only at the beginning and end of a journey misses a detour through a forbidden zone. A bridge correction estimates that missing detour, but the estimate is exact only if the randomness follows the assumed Brownian rule during the interval. **Decoder:** $a$ is instantaneous log-forward volatility, $h$ the interval length in years, $x-b$ log-distance from a lower wall, and $Q$ the numerical transition operator. The full nine-case register is `MASTER11_SABR_BRIDGE_SWEEP.json`.
-
-
-
-### 14.0D A positive-transition alternative, and exactly what it proves
-
-A safer educational comparator is to discretise the **transition expectation**, rather than the correlated mixed derivative. For a state $(x,z)=(\log F,\log\alpha)$, over a small step $h$, use two independent standard-normal variables $U,V$:
-
-$$x'=x-\tfrac12e^{2z}h+e^z\sqrt h(\rho U+\sqrt{1-\rho^2}V),\qquad z'=z-\tfrac12\nu^2h+\nu\sqrt hU.$$
-
-Apply positive Gauss–Hermite quadrature weights to these Gaussian shocks. At each destination, use **bilinear interpolation with nonnegative weights** to the four adjacent nodes. Discard transitions ending across the absorbing wall. The resulting finite-state transition matrix $Q$ has $Q_{ij}\ge0$ and row sums at most one. Backward propagation $v^{(k+1)}=Qv^{(k)}$ therefore preserves nonnegative values for nonnegative payoffs. The companion notebook now contains `sabr_ko_positive_markov`, which implements this construction separately from the existing PDE.
-
-**What this proves:** positivity of the finite-state *endpoint-killed approximation*, conditional on nonnegative quadrature and interpolation weights. **What it does not prove:** convergence to the exact continuously monitored SABR barrier price. Paths can cross and return inside a time step; volatility and forward coordinates are clamped at artificial far-field boundaries; Gaussian quadrature, time stepping and interpolation introduce separate biases. The scheme must be refined in time, both state coordinates, Gaussian order and domain extent before its prices can be used as independent convergence evidence. At $\nu=0$, the reference continuous barrier price is still the analytical Black single-barrier formula, not the finite-step endpoint-killed value.
-
-**Decoder:** $U,V$ are independent unit-normal shocks, $h$ the time step, $Q$ a nonnegative matrix of approximate transition probabilities. **Intuition:** instead of giving a square on the grid a negative probability of moving diagonally, distribute its probability among possible destinations using only nonnegative fractions. This fixes a structural numerical defect, but it does not restore the missing paths between snapshots.
-
-
-
-### 14.0C Discrete SABR operator: a positivity counterexample and boundary audit
-
-In log coordinates $x=\log F$ and $z=\log\alpha$, the cross term is $\rho\nu e^z u_{xz}$. A centred nine-point stencil assigns diagonal coefficients $+c,+c,-c,-c$ where $c=\rho\nu e^z/(4\Delta x\Delta z)$. For any nonzero correlation, two coefficients are negative. Thus the spatial generator is not generally a Metzler matrix (a matrix with nonnegative off-diagonal entries), and the backward-Euler inverse need not be entrywise nonnegative. **An implicit time step is not, by itself, a proof of a positivity-preserving option-pricing scheme.**
-
-The companion implementation also omits cross terms on the two volatility-grid edges rather than deriving a consistent correlated reflecting-boundary stencil. At the distant forward edge, the imposed terminal intrinsic payoff is held fixed at every earlier time. That is an artificial Dirichlet approximation, not an exact far-field option boundary. Because a barrier payoff is path-dependent, a zero or terminal intrinsic value on the distant boundary must be tested by expanding the domain. For $\nu=0$, the volatility state is frozen; the PDE must reduce to the Black log-forward equation, with an exact continuously monitored single-barrier benchmark at the same forward, discounting and payoff conventions.
-
-**What must be reported:** minimum computed value across the entire grid, not just the interpolated price; a full matrix off-diagonal sign audit; forward/volatility/time refinement separately; far-forward and both volatility-boundary expansions; at least $\rho=-0.5,0,+0.5$; and a $\nu\to0$ Black limit across several barriers. If negative weights or nonconvergent boundary effects remain, label the solver **research-only**. **Decoder:** $u_{xz}$ is the mixed partial derivative, $\rho$ correlation, $\nu$ volatility of volatility, $\Delta x,\Delta z$ grid spacings. **Intuition:** an exact diffusion never assigns negative probability to a diagonal move; a convenient finite-difference stencil can do so.
-
-
-
-### 14.0B SABR PDE boundary and convergence checklist, with a model limit
-
-For the forward-measure SABR diffusion $dF=\alpha F^\beta dW_1$, $d\alpha=\nu\alpha dW_2$, $d\langle W_1,W_2\rangle=\rho dt$, the undiscounted forward-measure continuation $u(\tau,F,\alpha)$ satisfies
-
-$$u_\tau=\frac12\alpha^2F^{2\beta}u_{FF}+\rho\nu\alpha^2F^\beta u_{F\alpha}+\frac12\nu^2\alpha^2u_{\alpha\alpha}.$$
-
-This is a *two-state* equation. A lower zero-rebate knockout has $u(\tau,H,\alpha)=0$ for every admissible $\alpha$; at $\tau=0$, $u(0,F,\alpha)=(F-K)^+$ on the surviving region. If the payoff is paid at $T$ and the numeraire is $P(t,T)$, the currency price is $P(t,T)u(T-t,F_t,\alpha_t)$. Never insert a second deterministic discount factor. For $0<\beta<1$, the boundary at $F=0$ requires a stated model convention; $\alpha=0$, $\alpha=\alpha_{\max}$ and $F=F_{\max}$ require justified natural, asymptotic or artificial boundary treatments, not arbitrary zero values. The mixed derivative must use $\rho\nu\alpha^2F^\beta$, without an extra half.
-
-**Convergence protocol:** hold $F_{\max},\alpha_{\max}$ fixed and refine $N_F,N_\alpha,N_t$ independently; then expand both far-field boundaries; repeat for $\rho\in\{-0.5,0,0.5\}$ and $\beta\in\{0,0.5,1\}$ where the boundary conventions permit. Record signed changes and compare with independent Monte Carlo including intrastep crossing treatment. A grid sequence alone is *not* proof of convergence. In the $\nu\to0$, $\beta=1$ limit, constant $\alpha$ yields lognormal Black pricing with the matching forward numeraire; for $\beta\ne1$, the limit is CEV, **not** Black–Scholes. A finite numerical tolerance must be specified before calling the limit passed.
-
-**Decoder:** $\tau$ is remaining time, $F$ forward, $\alpha$ instantaneous volatility level, $\nu$ volatility of volatility, $\beta$ CEV exponent, $\rho$ Brownian correlation. **School-level intuition:** a two-dimensional grid is like a chessboard whose squares track both price and how wildly price moves; checking only the number of price squares cannot establish that the board is fine enough. Hagan et al. (2002) provide an *asymptotic vanilla implied-volatility approximation*, not an exact continuous-barrier pricing formula.
-
-
-
-Under an appropriate forward measure, standard SABR has
-
-$$dF_t=\alpha_tF_t^\beta dW_t^{(1)},\qquad d\alpha_t=\nu\alpha_tdW_t^{(2)},\qquad d\langle W^{(1)},W^{(2)}\rangle_t=\rho dt. \tag{72}$$
-
-**Plain English:** the forward $F$ moves randomly; its volatility level $\alpha$ also moves randomly; $\nu$ controls volatility-of-volatility and $\rho$ ties their shocks together. We now have two state dimensions.
-
-For a payoff priced under a compatible forward numeraire, the undiscounted generator is
-
-$$\mathcal LV=\tfrac12\alpha^2F^{2\beta}V_{FF}+\rho\nu\alpha^2F^\beta V_{F\alpha}+\tfrac12\nu^2\alpha^2V_{\alpha\alpha}. \tag{73}$$
-
-**Plain English:** the first term captures forward randomness, the last volatility randomness, and the middle cross derivative captures correlation. A barrier $F=H$ adds an absorbing boundary $V(t,H,\alpha)=0$ for every volatility state.
-
-The backward equation is $V_t+\mathcal LV=0$ under this numeraire for the appropriately normalized terminal payoff. With a different numeraire or stochastic discounting, drift and discount terms must be restored. For $\nu=0,\beta=1$ the forward becomes lognormal and reflection returns; for $\nu=0,\beta=0$ it is arithmetic Brownian motion and reflection works in price space.
-
-### 14.1A From correlated shocks to a two-state barrier PDE
-
-Suppose a forward $F$ and its stochastic volatility factor $\alpha$ obey $dF=\alpha F^\beta dW_1$ and $d\alpha=\nu\alpha dW_2$, with $d\langle W_1,W_2\rangle=\rho dt$. For a value function $V(t,F,\alpha)$, second-order multivariate Itô gives
-
-$$dV=V_tdt+V_FdF+V_\alpha d\alpha+\tfrac12V_{FF}(dF)^2+V_{F\alpha}dFd\alpha+\tfrac12V_{\alpha\alpha}(d\alpha)^2.$$
-
-Compute the products one by one: $(dF)^2=\alpha^2F^{2\beta}dt$, $(d\alpha)^2=\nu^2\alpha^2dt$, and $dFd\alpha=\rho\nu\alpha^2F^\beta dt$. Therefore the generator is
-
-$$\boxed{\mathcal LV=\tfrac12\alpha^2F^{2\beta}V_{FF}+\rho\nu\alpha^2F^\beta V_{F\alpha}+\tfrac12\nu^2\alpha^2V_{\alpha\alpha}.}$$
-
-**Why no half on the cross term?** In a two-variable Taylor expansion there are two equal mixed contributions, each with half weight, so together they give one. **Everyday example:** Two shares may both react to the same market news. Ignoring the correlated shock misses how their joint movement changes the chance of crossing a wall. In SABR the same principle couples forward and volatility shocks. **Decoder:** $\beta$ is the forward exponent, $\nu$ volatility-of-volatility, $\rho$ correlation. A knockout boundary $V(t,H,\alpha)=0$ must hold for all admissible volatility states; a vanilla implied-volatility smile alone does not impose this boundary. A chosen numeraire, admissible state domain and volatility-boundary behavior remain model-specific.
-
-## 14.1 Semi-analytical perturbation: expanding around a constant-vol world
-
-When volatility-of-volatility $\nu$ is small relative to the time horizon ($\nu\sqrt{T} \ll 1$), we can treat stochastic volatility as a gentle ripple layered on top of a solvable baseline model. Rescale $\nu \mapsto \epsilon\nu$ in the SABR generator (73) and split it by powers of the small bookkeeping parameter $\epsilon$:
-
-$$\mathcal L = \underbrace{\tfrac{1}{2}\alpha^2 F^{2\beta}\partial_{FF}}_{\mathcal L_0 \text{ (frozen-vol CEV/BS)}} + \epsilon \underbrace{\rho\nu\alpha^2 F^\beta \partial_{F\alpha}}_{\mathcal L_1 \text{ (spot–vol skew)}} + \epsilon^2 \underbrace{\tfrac{1}{2}\nu^2\alpha^2 \partial_{\alpha\alpha}}_{\mathcal L_2 \text{ (vol-of-vol smile)}}.$$
-
-Expand the barrier option price as a power series $V = V_0 + \epsilon V_1 + \epsilon^2 V_2 + \cdots$, substitute into $V_t + \mathcal L V = 0$, and match like powers of $\epsilon$:
-
-$$\begin{aligned}(\partial_t+\mathcal L_0)V_0&=0,\\(\partial_t+\mathcal L_0)V_1&=-\mathcal L_1V_0,\\(\partial_t+\mathcal L_0)V_2&=-\mathcal L_1V_1-\mathcal L_2V_0,\end{aligned} \tag{74}$$
-
-with homogeneous terminal and boundary conditions $V_k(T, F, \alpha) = 0$ and $V_k(t, H, \alpha) = 0$ for every correction order $k \ge 1$ (since $V_0$ already satisfies the exact payoff and barrier conditions).
-
-**Plain English:** Start with $V_0$, the exact barrier option price assuming volatility stays frozen at today's $\alpha_0$ (which for $\beta=1$ is just the Black–Scholes reflection formula from Chapter 4). Because $\alpha$ actually wiggles and correlates with spot, $V_0$ leaves behind a "residual error" $-\mathcal L_1 V_0$ inside the alive region. Solving the forced PDE for $V_1$ sweeps up that first-order skew error, and $V_2$ sweeps up the second-order smile curvature error.
-
-### Reading the Green's function integral & why boundary layers bite
-
-For a source term $f(s, F, \alpha) = \mathcal L_1 V_0(s, F, \alpha)$, the Feynman–Kac theorem expresses the first-order correction as the expected accumulated source prior to expiry or knock-out:
-
-$$V_1(t, F, \alpha) = \mathbb E_{t,F,\alpha}\!\left[\int_t^{T \wedge \tau_H} f(s, F_s, \alpha_s)\,ds\right] = \int_t^T \int_D G_0^A(t, F; s, y)\,f(s, y, \alpha)\,dy\,ds,$$
-
-where $G_0^A$ is the **absorbing Green's function** (killed transition density) of the baseline operator $\mathcal L_0$. Notice the sign: in $(\partial_t + \mathcal L_0)V_1 = -f$, a positive right-hand source $f$ produces a **positive** correction $V_1$ (because $-\partial_t V_1$ integrates forward from $t$ to $T$).
-
-* **Intuition for $\mathcal L_1 V_0$:** Notice that $\mathcal L_1 V_0 = \rho\nu\alpha^2 F^\beta \frac{\partial^2 V_0}{\partial F \partial \alpha} = \rho\nu\alpha^2 F^\beta \cdot \text{Vanna}_0$. Thus, the first-order SABR barrier adjustment is literally the discounted expected path integral of **baseline Vanna** weighted by spot–vol covariance!
-* **Where perturbation fails (boundary layers & large $\nu\sqrt{T}$):** Unlike vanilla options—where Hagan's asymptotic expansion works smoothly across strikes—a barrier option has a sharp absorbing wall at $F = H$. Near the wall ($F \downarrow H$) or as $t \uparrow T$, higher derivatives of $V_0$ inside $\mathcal L_1 V_0$ and $\mathcal L_2 V_0$ develop steep **boundary layers**. When $\nu\sqrt{T}$ is large or spot hovers close to $H$, truncating at $V_2$ can overshoot or lose accuracy, requiring a full 2D PDE or conditional path method.
+**Symbol-by-symbol checkpoint:** Read every variable using the definitions in the dictionary above and the derivations below. Check the pricing measure, units, survival event, maturity, and boundary conditions before reusing these equations in a different model.
 
 ---
 
-## 14.2 Conditioning on volatility paths: splitting the randomness in two
+## Part I: Core SABR Mathematics & Analytical Limits
 
-Instead of expanding in small $\nu$, we can isolate the two Brownian drivers directly. For lognormal SABR ($\beta = 1$), decompose the forward's Brownian shock $dW_{1,t}$ into a piece parallel to the volatility shock $dW_{2,t}$ and an orthogonal shock $dW_{\perp,t}$ ($d\langle W_2, W_\perp\rangle_t = 0$):
+### 14.1 Deriving the Two-State SABR Generator Step by Step
+
+Under an appropriate $T$-forward measure (so the forward $F_t$ is a driftless martingale), standard SABR specifies a coupled two-dimensional diffusion:
+
+$$dF_t = \alpha_t F_t^\beta\,dW_t^{(1)}, \qquad d\alpha_t = \nu\alpha_t\,dW_t^{(2)}, \qquad d\langle W^{(1)}, W^{(2)}\rangle_t = \rho\,dt. \tag{72}$$
+
+**Plain English:** The forward $F_t$ moves randomly; its instantaneous volatility factor $\alpha_t$ also moves randomly; $\nu \ge 0$ controls volatility-of-volatility; and $\rho \in (-1,1)$ ties their shocks together. Because knowing $F_t$ alone no longer tells us the future diffusion speed without also knowing $\alpha_t$, we now have **two state dimensions** $(F, \alpha)$.
+
+Let $V(t, F, \alpha)$ be the undiscounted forward-measure option price at time $t \le T$ on the surviving domain (prior to hitting any barrier). To find the backward PDE satisfied by $V$, apply **two-dimensional Itô's lemma** to $V(t, F_t, \alpha_t)$:
+
+$$dV = V_t\,dt + V_F\,dF_t + V_\alpha\,d\alpha_t + \frac{1}{2}V_{FF}\,d\langle F\rangle_t + \frac{1}{2}\left(V_{F\alpha} + V_{\alpha F}\right)d\langle F, \alpha\rangle_t + \frac{1}{2}V_{\alpha\alpha}\,d\langle \alpha\rangle_t.$$
+
+Compute each quadratic variation and covariation piece explicitly using the rules $(dW^{(1)})^2 = dt$, $(dW^{(2)})^2 = dt$, and $dW^{(1)}dW^{(2)} = \rho\,dt$:
+
+1. **Forward quadratic variation:**
+   $$d\langle F\rangle_t = \left(\alpha_t F_t^\beta\,dW_t^{(1)}\right)^2 = \alpha_t^2 F_t^{2\beta}\,dt.$$
+2. **Volatility quadratic variation:**
+   $$d\langle \alpha\rangle_t = \left(\nu\alpha_t\,dW_t^{(2)}\right)^2 = \nu^2 \alpha_t^2\,dt.$$
+3. **Spot–volatility quadratic covariation:**
+   $$d\langle F, \alpha\rangle_t = \left(\alpha_t F_t^\beta\,dW_t^{(1)}\right)\left(\nu\alpha_t\,dW_t^{(2)}\right) = \rho\nu\alpha_t^2 F_t^\beta\,dt.$$
+
+Substitute these three expressions into Itô's expansion and note that for smooth $V$, Clairaut's theorem gives $V_{F\alpha} = V_{\alpha F}$, so $\frac{1}{2}(V_{F\alpha} + V_{\alpha F}) = V_{F\alpha}$:
+
+$$dV = \Big[V_t + \underbrace{\tfrac{1}{2}\alpha^2 F^{2\beta}V_{FF} + \rho\nu\alpha^2 F^\beta V_{F\alpha} + \tfrac{1}{2}\nu^2\alpha^2 V_{\alpha\alpha}}_{\mathcal{L}V}\Big]dt + \alpha F^\beta V_F\,dW_t^{(1)} + \nu\alpha V_\alpha\,dW_t^{(2)}.$$
+
+Because $V(t, F_t, \alpha_t)$ is a martingale under the $T$-forward measure before knock-out, the $dt$ drift must vanish, giving the **undiscounted backward SABR PDE**:
+
+$$V_t + \mathcal{L}V = 0, \qquad \mathcal{L}V = \tfrac{1}{2}\alpha^2 F^{2\beta}V_{FF} + \rho\nu\alpha^2 F^\beta V_{F\alpha} + \tfrac{1}{2}\nu^2\alpha^2 V_{\alpha\alpha}. \tag{73}$$
+
+**Why is there no $\tfrac{1}{2}$ on the cross term?** In a two-variable Taylor expansion, there are *two* symmetric off-diagonal entries in the Hessian matrix ($V_{F\alpha}\,dF\,d\alpha$ and $V_{\alpha F}\,d\alpha\,dF$), each weighted by $\frac{1}{2}$. Adding them together cancels the factor of $\frac{1}{2}$ and leaves a single full covariance term $\rho\nu\alpha^2 F^\beta V_{F\alpha}$.
+
+**Plain English:** The first term in $\mathcal{L}V$ captures forward price randomness, the last term captures volatility randomness, and the middle cross derivative captures correlation. A continuous knockout barrier at $F = H$ imposes the absorbing boundary condition
+
+$$V(t, H, \alpha) = 0 \quad \text{for all } t \in [0, T] \text{ and all admissible } \alpha > 0.$$
+
+With a different numeraire or stochastic discounting, drift and discount terms must be restored. Check the special limits:
+* At $\rho = 0$, the cross derivative disappears ($\rho\nu\alpha^2 F^\beta V_{F\alpha} = 0$).
+* At $\nu = 0$ and $\beta = 1$, volatility freezes at $\alpha_0$, $F_t$ becomes geometric Brownian motion, and classic log-space reflection returns.
+* At $\nu = 0$ and $\beta = 0$, $F_t$ becomes arithmetic Brownian motion and reflection works directly in price space.
+
+**Decoder.** $F$ is the forward price, $\alpha$ its stochastic volatility factor, $\beta$ the backbone exponent, $\nu$ volatility-of-volatility, $\rho$ shock correlation, and $V_{F\alpha}$ the cross sensitivity. **Everyday example:** Two assets may react to the same market shock; ignoring their correlation misses how joint moves alter the chance of crossing a wall. In SABR, the same mechanism couples forward and volatility shocks.
+
+---
+
+### 14.2 Small-$\nu$ Perturbation: Expanding Around a Constant-Vol World
+
+When volatility-of-volatility $\nu$ is small relative to the time horizon ($\nu\sqrt{T} \ll 1$), we can treat stochastic volatility as a gentle ripple layered on top of a solvable baseline model. Rescale $\nu \mapsto \epsilon\nu$ in the SABR generator (73) and split it by powers of the small bookkeeping parameter $\epsilon$:
+
+$$
+\begin{aligned}
+\mathcal{L} ={}&\underbrace{\tfrac{1}{2}\alpha^2 F^{2\beta}\partial_{FF}}_{\mathcal{L}_0 \text{ (frozen-vol CEV/BS)}} + \epsilon \underbrace{\rho\nu\alpha^2 F^\beta \partial_{F\alpha}}_{\mathcal{L}_1 \text{ (spot–vol skew)}} + \epsilon^2 \underbrace{\tfrac{1}{2}\nu^2\alpha^2 \partial_{\alpha\alpha}}_{\mathcal{L}_2 \text{ (vol-of-vol smile)}}.
+\end{aligned}
+$$
+
+Expand the barrier option price as a power series $V = V_0 + \epsilon V_1 + \epsilon^2 V_2 + \cdots$, substitute into $(\partial_t + \mathcal{L})V = 0$, and group terms with matching powers of $\epsilon$:
+
+$$
+\begin{aligned}
+\epsilon^0:\quad & (\partial_t + \mathcal{L}_0)V_0 = 0, \\
+\epsilon^1:\quad & (\partial_t + \mathcal{L}_0)V_1 + \mathcal{L}_1 V_0 = 0 \implies (\partial_t + \mathcal{L}_0)V_1 = -\mathcal{L}_1 V_0, \\
+\epsilon^2:\quad & (\partial_t + \mathcal{L}_0)V_2 + \mathcal{L}_1 V_1 + \mathcal{L}_2 V_0 = 0 \implies (\partial_t + \mathcal{L}_0)V_2 = -\mathcal{L}_1 V_1 - \mathcal{L}_2 V_0,
+\end{aligned} \tag{74}
+$$
+
+with homogeneous terminal and boundary conditions $V_k(T, F, \alpha) = 0$ and $V_k(t, H, \alpha) = 0$ for every correction order $k \ge 1$ (since $V_0$ already satisfies the exact terminal payoff and zero barrier boundary condition).
+
+**Plain English:** Start with $V_0$, the exact barrier option price assuming volatility stays frozen at today's $\alpha_0$ (which for $\beta=1$ is just the Black–Scholes reflection formula from Chapter 4). Because $\alpha$ actually wiggles and correlates with spot, $V_0$ leaves behind a "residual error" $-\mathcal{L}_1 V_0$ inside the alive region. Solving the forced PDE for $V_1$ sweeps up that first-order skew error, and $V_2$ sweeps up the second-order smile curvature error.
+
+#### Reading the Green's Function Integral & Why Boundary Layers Bite
+
+For a source term $f(s, F, \alpha) = \mathcal{L}_1 V_0(s, F, \alpha)$, the Feynman–Kac theorem expresses the first-order correction as the expected accumulated source prior to expiry or knock-out:
+
+$$V_1(t, F, \alpha) = \mathbb{E}_{t,F,\alpha}\!\left[\int_t^{T \wedge \tau_H} f(s, F_s, \alpha_s)\,ds\right] = \int_t^T \int_D G_0^A(t, F; s, y)\,f(s, y, \alpha)\,dy\,ds,$$
+
+where $G_0^A$ is the **absorbing Green's function** (killed transition density) of the baseline operator $\mathcal{L}_0$. Notice the sign: in $(\partial_t + \mathcal{L}_0)V_1 = -f$, a positive right-hand source $f$ produces a **positive** correction $V_1$ (because $-\partial_t V_1$ integrates forward from $t$ to $T$).
+
+* **Intuition for $\mathcal{L}_1 V_0$:** Notice that $\mathcal{L}_1 V_0 = \rho\nu\alpha^2 F^\beta \frac{\partial^2 V_0}{\partial F\,\partial \alpha} = \rho\nu\alpha^2 F^\beta \cdot \text{Vanna}_0$. Thus, the first-order SABR barrier adjustment is literally the discounted expected path integral of **baseline Vanna** weighted by spot–vol covariance!
+* **Where perturbation fails (boundary layers & large $\nu\sqrt{T}$):** Unlike vanilla options—where Hagan's asymptotic expansion works smoothly across strikes—a barrier option has a sharp absorbing wall at $F = H$. Near the wall ($F \downarrow H$) or as $t \uparrow T$, higher derivatives of $V_0$ inside $\mathcal{L}_1 V_0$ and $\mathcal{L}_2 V_0$ develop steep **boundary layers**. When $\nu\sqrt{T}$ is large or spot hovers close to $H$, truncating at $V_2$ can overshoot or lose accuracy, requiring a full 2D PDE or conditional path method.
+
+---
+
+### 14.3 Conditioning on Volatility Paths: Splitting the Randomness in Two
+
+Instead of expanding in small $\nu$, we can isolate the two Brownian drivers directly. For lognormal SABR ($\beta = 1$), perform an orthogonal Cholesky decomposition of the forward's Brownian shock $dW_{1,t}$ into a piece parallel to the volatility shock $dW_{2,t}$ and an independent orthogonal shock $dW_{\perp,t}$ ($d\langle W_2, W_\perp\rangle_t = 0$):
 
 $$dW_{1,t} = \rho\,dW_{2,t} + \sqrt{1-\rho^2}\,dW_{\perp,t}.$$
 
-Substituting this into Itô's formula for $\ln F_t$ yields
+Check that this preserves unit variance and the exact correlation:
+* $\mathrm{Var}(dW_{1,t}) = \rho^2\,dt + (1-\rho^2)\,dt = dt$.
+* $\mathrm{Cov}(dW_{1,t}, dW_{2,t}) = \rho\,d\langle W_2, W_2\rangle_t + \sqrt{1-\rho^2}\,d\langle W_\perp, W_2\rangle_t = \rho\,dt$.
+
+Now apply Itô's formula to $X_t = \ln F_t$ when $dF_t = \alpha_t F_t\,dW_{1,t}$:
+
+$$dX_t = \frac{1}{F_t}\,dF_t - \frac{1}{2F_t^2}(dF_t)^2 = \alpha_t\,dW_{1,t} - \frac{1}{2}\alpha_t^2\,dt.$$
+
+Substitute $dW_{1,t} = \rho\,dW_{2,t} + \sqrt{1-\rho^2}\,dW_{\perp,t}$ into this expression:
 
 $$d\ln F_t = -\tfrac{1}{2}\alpha_t^2\,dt + \rho\alpha_t\,dW_{2,t} + \sqrt{1-\rho^2}\alpha_t\,dW_{\perp,t}. \tag{75}$$
 
 **Plain English:** Think of SABR as a two-stage coin flip. First, nature draws the entire volatility path $\{\alpha_t\}_{0 \le t \le T}$ and its shock path $\{W_{2,t}\}_{0 \le t \le T}$. Once that volatility story is locked in, the first two terms on the right-hand side of (75) become completely known numbers at every instant $t$, while the last term $\sqrt{1-\rho^2}\alpha_t\,dW_{\perp,t}$ is pure, uncorrupted Gaussian noise with known time-varying variance.
 
-### Practical numerical routes for SABR barriers
+#### Practical Numerical Routes for SABR Barriers
 
-Because the conditional drift path $-\frac{1}{2}\alpha_t^2\,dt + \rho\alpha_t\,dW_{2,t}$ pushes the log-forward around deterministically once $(\alpha_t, W_{2,t})$ is fixed, a plain flat-wall Black–Scholes bridge formula is **not exact** (as proven in Section 14.4). Practitioners therefore rely on three main routes:
+Because the conditional drift path $-\frac{1}{2}\alpha_t^2\,dt + \rho\alpha_t\,dW_{2,t}$ pushes the log-forward around deterministically once $(\alpha_t, W_{2,t})$ is fixed, a plain flat-wall Black–Scholes bridge formula is **not exact** (as proven in Section 14.4 below). Practitioners therefore rely on three main routes:
 
-1. **Two-dimensional absorbing PDE (gold standard for 1-asset SABR):** Solve $V_t + \mathcal L V = 0$ directly on a $(F, \alpha)$ grid with $V(t, H, \alpha) = 0$ across all volatility levels (implemented in Chapter 20).
+1. **Two-dimensional absorbing PDE (gold standard for 1-asset SABR):** Solve $V_t + \mathcal{L}V = 0$ directly on a $(F, \alpha)$ grid with $V(t, H, \alpha) = 0$ across all volatility levels (implemented in Chapter 20).
 2. **Conditional Gaussian / heat-potential methods:** Simulate or quadrature-sample $(\alpha_t, W_{2,t})$ paths, then solve the resulting 1D curved-boundary first-passage problem analytically or via Volterra integral equations before averaging (Lipton and Sepp [R13]).
 3. **Controlled Monte Carlo with bridge approximations:** Simulate discrete steps $(F_{t_i}, \alpha_{t_i})$ and weight each interval by a local Brownian-bridge survival factor.
 
-**Critical warning on Hagan's formula:** Hagan's famous SABR implied-volatility approximation [R7] matches *European vanilla terminal distributions*—it knows nothing about continuous barrier absorption. Plugging Hagan's implied volatility $\sigma_{\text{SABR}}(K, T)$ into Merton's Black–Scholes barrier formula (24) is a notorious desk error that ignores forward-smile dynamics and spot–vol correlation along the path. Likewise, the companion SABR Monte Carlo comparator (`sabr_bridge_mc`, detailed in Chapter 20) uses a frozen-volatility Brownian-bridge approximation rather than an exact continuous-SABR bridge, and is explicitly labeled a **bridge-corrected approximation**, not a validated continuous-barrier benchmark.
+**Critical warning on Hagan's formula:** Hagan's famous SABR implied-volatility approximation [R7] matches *European vanilla terminal distributions*—it knows nothing about continuous barrier absorption. Plugging Hagan's implied volatility $\sigma_{\mathrm{SABR}}(K, T)$ into Merton's Black–Scholes barrier formula (24) is a notorious desk error that ignores forward-smile dynamics and spot–vol correlation along the path. Likewise, the companion SABR Monte Carlo comparator (`sabr_bridge_mc`, detailed in Chapter 20) uses a frozen-volatility Brownian-bridge approximation rather than an exact continuous-SABR bridge, and is explicitly labeled a **bridge-corrected approximation**, not a validated continuous-barrier benchmark.
 
 ---
 
-### 14.3 Derive the cross derivative in SABR
+## Part I: The Deceptive Shortcut — Conditioning, Time-Change, and Skewed Walls (Yeah the walls don't stay flat!)
 
-Under the forward measure used for this model, write
-
-$$dF_t=\alpha_tF_t^\beta dW_t^{(1)},\qquad d\alpha_t=\nu\alpha_t dW_t^{(2)},\qquad d\langle W^{(1)},W^{(2)}\rangle_t=\rho\,dt.$$
-
-For a smooth $V(t,F,\alpha)$, the two-dimensional Itô expansion is
-
-$$dV=V_tdt+V_FdF+V_\alpha d\alpha+\frac12V_{FF}d\langle F\rangle+V_{F\alpha}d\langle F,\alpha\rangle+\frac12V_{\alpha\alpha}d\langle\alpha\rangle.$$
-
-Multiply the stochastic coefficients and use the Brownian covariance rule:
-
-$$\begin{aligned}d\langle F\rangle_t&=\alpha_t^2F_t^{2\beta}dt,\\d\langle\alpha\rangle_t&=\nu^2\alpha_t^2dt,\\d\langle F,\alpha\rangle_t&=\rho\nu\alpha_t^2F_t^\beta dt.\end{aligned}$$
-
-The undiscounted generator is therefore
-
-$$\boxed{\mathcal LV=\frac12\alpha^2F^{2\beta}V_{FF}+\rho\nu\alpha^2F^\beta V_{F\alpha}+\frac12\nu^2\alpha^2V_{\alpha\alpha}.}$$
-
-**Why no one-half on the mixed derivative?** The Hessian has both $V_{F\alpha}$ and $V_{\alpha F}$, equal under smoothness, and their two half-contributions add to one full covariance term.
-
-**Decoder.** $F$ is the forward, $\alpha$ its stochastic volatility factor, $\beta$ the backbone exponent, $\nu$ volatility-of-volatility, $\rho$ shock correlation, and $V_{F\alpha}$ the cross sensitivity. **Check:** at $\rho=0$ the cross term vanishes; at $\nu=0$ volatility is frozen. Barrier conditions must still be imposed across the complete volatility-state boundary.
-
-### 14.4 Conditional Gaussianity is not an exact flat-barrier shortcut
+### 14.4A Why Conditional Gaussianity Is Not an Exact Flat-Barrier Shortcut
 
 At first glance, conditioning on the volatility path in lognormal SABR ($\beta = 1$) looks like a golden ticket back to Black–Scholes closed forms. It is not—and understanding *why* reveals the core mathematical difficulty of pricing barriers under stochastic volatility.
 
-Start from Equation (75) for $X_t = \ln F_t$ when $\beta = 1$, decomposing $dW_{1,t} = \rho\,dW_{2,t} + \sqrt{1-\rho^2}\,dW_{\perp,t}$:
+Integrate Equation (75) from $0$ to $t$ for $X_t = \ln F_t$:
 
 $$X_t = X_0 \underbrace{-\frac{1}{2}\int_0^t \alpha_s^2\,ds + \rho\int_0^t \alpha_s\,dW_{2,s}}_{D_t \text{ (known once }(\alpha_s, W_{2,s})\text{ is fixed)}} + \underbrace{\sqrt{1-\rho^2}\int_0^t \alpha_s\,dW_{\perp,s}}_{M_t \text{ (conditionally Gaussian)}}.$$
 
@@ -2841,26 +3819,264 @@ $$X_t = X_0 \underbrace{-\frac{1}{2}\int_0^t \alpha_s^2\,ds + \rho\int_0^t \alph
 
 $$A_t = (1-\rho^2)\int_0^t \alpha_s^2\,ds.$$
 
-By the Dambis–Dubins–Schwarz time-change theorem, $M_t$ behaves just like a standard Brownian motion $B_{A_t}$ running on the new clock $u = A_t$.
+By the **Dambis–Dubins–Schwarz time-change theorem**, $M_t$ behaves just like a standard Brownian motion $B_{A_t}$ running on the new variance clock $u = A_t$.
 
-Now rewrite the lower barrier condition $F_t \le H \iff X_t \le \ln H$ in terms of this conditional Brownian motion $B_u$:
+Now rewrite the lower barrier hitting condition $F_t \le H \iff X_t \le \ln H$ step by step in terms of $B_{A_t}$:
 
-$$B_{A_t} \le b(A_t), \qquad \text{where} \quad b(A_t) = \ln(H/F_0) - D_t = \ln(H/F_0) + \frac{1}{2}\int_0^t \alpha_s^2\,ds - \rho\int_0^t \alpha_s\,dW_{2,s}.$$
+$$X_0 + D_t + B_{A_t} \le \ln H \iff B_{A_t} \le \ln(H/F_0) - D_t.$$
+
+Substitute $D_t = -\frac{1}{2}\int_0^t \alpha_s^2\,ds + \rho\int_0^t \alpha_s\,dW_{2,s}$ to obtain the effective barrier boundary $b(A_t)$:
+
+$$B_{A_t} \le b(A_t), \qquad \text{where} \quad b(A_t) = \ln(H/F_0) + \frac{1}{2}\int_0^t \alpha_s^2\,ds - \rho\int_0^t \alpha_s\,dW_{2,s}.$$
 
 **Plain English:** Even after freezing the entire volatility path, the barrier does **not** stay flat! Because spot and volatility are correlated ($\rho \ne 0$) and the Itô convexity term $-\frac{1}{2}\alpha_s^2$ varies over time, the effective barrier $b(u)$ bends and wiggles along the path. Using a single "root-mean-square" volatility $\bar{\sigma} = \sqrt{\frac{1}{T}\int_0^T \alpha_s^2\,ds}$ inside the standard Black–Scholes flat-barrier formula (24) replaces that jagged, moving wall with a straight horizontal line—throwing away the exact spot–vol correlation feedback that makes barriers touch early during market sell-offs.
 
-#### When does the flat-wall reflection shortcut actually survive?
+#### When Does the Flat-Wall Reflection Shortcut Actually Survive?
 
 | Regime | Effective Boundary $b(u)$ in Brownian Clock $u = A_t$ | Is Flat-Wall Reflection Exact? |
 | :--- | :--- | :--- |
 | **Zero correlation ($\rho = 0$) & deterministic $\alpha_s$** | $b(u) = \ln(H/F_0) + \frac{u}{2}$ (a straight line with constant slope $\frac{1}{2}$) | **Yes** — linear boundaries map to constant-drift reflection (Section 7.1) |
-| **Zero correlation ($\rho = 0$) & stochastic $\alpha_s$** | $b(u) = \ln(H/F_0) + \frac{u}{2}$ (still linear in the clock $u = \int_0^t \alpha_s^2\,ds$!) | **Yes (Hull–White 1987 mixing theorem)** — conditional on total integrated variance $A_T$, the barrier is linear in clock $u$, so Black–Scholes mixing holds |
+| **Zero correlation ($\rho = 0$) & stochastic $\alpha_s$** | $b(u) = \ln(H/F_0) + \frac{u}{2}$ (still linear in the clock $u = \int_0^t \alpha_s^2\,ds$!) | **Yes (Hull–White 1987 / Romano–Touzi mixing theorem)** — conditional on total integrated variance $A_T$, the barrier is linear in clock $u$, so Black–Scholes mixing holds |
 | **Nonzero correlation ($\rho \ne 0$) & stochastic $\alpha_s$** | $b(u) = \ln(H/F_0) + \frac{u}{2(1-\rho^2)} - \rho\int_0^{t(u)} \alpha_s\,dW_{2,s}$ (random, jagged curve) | **No** — the stochastic integral $\rho\int \alpha_s\,dW_{2,s}$ curves the boundary nonlinearly; requires a 1D Volterra/heat-potential solve per path or a 2D PDE |
 
 **Why this matters for pricing and hedging:**
-1. **The $\rho = 0$ surprise:** Notice that when $\rho = 0$, $D_t = -\frac{1}{2}A_t$, so $b(u) = \ln(H/F_0) + \frac{1}{2}u$ is a *straight line* in the variance clock $u$. In that special uncorrelated case, averaging the Black–Scholes barrier formula over the distribution of integrated variance $A_T$ is genuinely exact (the Romano–Touzi / Hull–White mixing theorem).
+1. **The $\rho = 0$ surprise:** Notice that when $\rho = 0$, $A_t = \int_0^t \alpha_s^2\,ds$ and $D_t = -\frac{1}{2}A_t$, so $b(u) = \ln(H/F_0) + \frac{1}{2}u$ is a *straight line* in the variance clock $u$. In that special uncorrelated case, averaging the Black–Scholes barrier formula over the distribution of integrated variance $A_T$ is genuinely exact (the Romano–Touzi / Hull–White mixing theorem).
 2. **Why $\rho \ne 0$ breaks mixing:** As soon as $\rho \ne 0$ (such as negative equity/FX skew $\rho < 0$), a downward spike in forward $F_t$ tends to occur simultaneously with an upward spike in $\alpha_t$ ($\Delta W_2 > 0$). That correlated shock pushes the effective barrier $b(u)$ sharply upward right when spot is falling, increasing early knock-out probability far beyond what an average-volatility Black–Scholes formula predicts.
-3. **Practical takeaway:** Treating $\bar{\sigma}_{\text{RMS}}$ as an input to a flat-barrier formula is at best a rough zero-correlation benchmark—never a valid continuous-monitoring pricer for skewed markets.
+3. **Practical takeaway:** Treating $\bar{\sigma}_{\mathrm{RMS}}$ as an input to a flat-barrier formula is at best a rough zero-correlation benchmark—never a valid continuous-monitoring pricer for skewed markets.
+
+---
+
+## Part II: Chronological Numerical Journey & Model-Risk Audit (`14.4B` $\rightarrow$ `14.4L`)
+
+The sections below trace our real engineering progression from first principles to a numerically stable conditional kernel—preserving every failed convergence gate and structural trap along the way.
+
+### 14.4B SABR PDE Boundary and Convergence Checklist, with a Model Limit
+
+For the forward-measure SABR diffusion $dF=\alpha F^\beta dW_1$, $d\alpha=\nu\alpha dW_2$, $d\langle W_1,W_2\rangle=\rho\,dt$, the undiscounted forward-measure continuation value $u(\tau,F,\alpha)$ in time-to-maturity $\tau = T - t$ satisfies
+
+$$u_\tau = \frac{1}{2}\alpha^2 F^{2\beta}u_{FF} + \rho\nu\alpha^2 F^\beta u_{F\alpha} + \frac{1}{2}\nu^2\alpha^2 u_{\alpha\alpha}.$$
+
+This is a *two-state* equation. A lower zero-rebate knockout imposes $u(\tau,H,\alpha) = 0$ for every admissible $\alpha$; at $\tau = 0$, $u(0,F,\alpha) = (F-K)^+$ on the surviving region $F > H$. If the payoff is paid at $T$ and the numeraire is $P(t,T)$, today's currency price is $P(t,T)u(T-t,F_t,\alpha_t)$—never insert a second deterministic discount factor. For $0 < \beta < 1$, the boundary at $F = 0$ requires a stated model convention; $\alpha = 0$, $\alpha = \alpha_{\max}$, and $F = F_{\max}$ require justified natural, asymptotic, or artificial boundary treatments, not arbitrary zero values. The mixed derivative must use $\rho\nu\alpha^2 F^\beta$, without an extra factor of $\frac{1}{2}$.
+
+**Convergence protocol:** Hold $F_{\max}, \alpha_{\max}$ fixed and refine $N_F, N_\alpha, N_t$ independently; then expand both far-field boundaries; repeat for $\rho \in \{-0.5, 0, 0.5\}$ and $\beta \in \{0, 0.5, 1\}$ where boundary conventions permit. Record signed changes and compare with independent Monte Carlo including intrastep crossing treatment. A grid sequence alone is *not* proof of convergence. In the $\nu \to 0$, $\beta = 1$ limit, constant $\alpha$ yields lognormal Black pricing with the matching forward numeraire; for $\beta \ne 1$, the limit is CEV, **not** Black–Scholes. A finite numerical tolerance must be specified before calling the limit passed.
+
+**Decoder.** $\tau$ is remaining time, $F$ forward, $\alpha$ instantaneous volatility level, $\nu$ volatility-of-volatility, $\beta$ CEV exponent, $\rho$ Brownian correlation. **School-level intuition:** a two-dimensional grid is like a chessboard whose squares track both price and how wildly price moves; checking only the number of price squares cannot establish that the board is fine enough. Hagan et al. (2002) provide an *asymptotic vanilla implied-volatility approximation*, not an exact continuous-barrier pricing formula.
+
+---
+
+### 14.4C Discrete SABR Operator: A Positivity Counterexample and Boundary Audit
+
+In log coordinates $x = \log F$ and $z = \log \alpha$ (for $\beta = 1$), Itô's lemma transforms the generator (73) into
+
+$$\mathcal{L}u = \frac{1}{2}e^{2z}(u_{xx} - u_x) + \rho\nu e^z u_{xz} + \frac{1}{2}\nu^2(u_{zz} - u_z),$$
+
+so the cross term is $\rho\nu e^z u_{xz}$. A standard centred nine-point finite-difference stencil approximates $u_{xz}$ at grid node $(i,j)$ by
+
+$$u_{xz}(x_i, z_j) \approx \frac{u_{i+1,j+1} - u_{i+1,j-1} - u_{i-1,j+1} + u_{i-1,j-1}}{4\,\Delta x\,\Delta z},$$
+
+which assigns diagonal off-center coefficients $+c, +c, -c, -c$ where
+
+$$c = \frac{\rho\nu e^{z_j}}{4\,\Delta x\,\Delta z}.$$
+
+For **any nonzero correlation** ($\rho \ne 0$, $\nu > 0$), two of those four diagonal coefficients are strictly negative! Thus the spatial generator matrix is not generally a Metzler matrix (a matrix with nonnegative off-diagonal entries), and the backward-Euler inverse $(I - \Delta t\,L)^{-1}$ need not be entrywise nonnegative. **An implicit time step is not, by itself, a proof of a positivity-preserving option-pricing scheme.**
+
+The companion implementation also omits cross terms on the two volatility-grid edges rather than deriving a consistent correlated reflecting-boundary stencil. At the distant forward edge, the imposed terminal intrinsic payoff is held fixed at every earlier time. That is an artificial Dirichlet approximation, not an exact far-field option boundary. Because a barrier payoff is path-dependent, a zero or terminal intrinsic value on the distant boundary must be tested by expanding the domain. For $\nu = 0$, the volatility state is frozen; the PDE must reduce to the Black log-forward equation, with an exact continuously monitored single-barrier benchmark at the same forward, discounting, and payoff conventions.
+
+**What must be reported:** minimum computed value across the entire grid, not just the interpolated price; a full matrix off-diagonal sign audit; forward/volatility/time refinement separately; far-forward and both volatility-boundary expansions; at least $\rho = -0.5, 0, +0.5$; and a $\nu \to 0$ Black limit across several barriers. If negative weights or nonconvergent boundary effects remain, label the solver **research-only**. **Decoder.** $u_{xz}$ is the mixed partial derivative, $\rho$ correlation, $\nu$ volatility-of-volatility, $\Delta x, \Delta z$ grid spacings. **Intuition:** an exact diffusion never assigns negative probability to a diagonal move; a convenient finite-difference stencil can do so.
+
+---
+
+### 14.4D A Positive-Transition Alternative, and Exactly What It Proves
+
+A safer educational comparator is to discretise the **transition expectation**, rather than the correlated mixed derivative. For a state $(x, z) = (\log F, \log \alpha)$ in $\beta = 1$ SABR, over a small step $h$, use two independent standard-normal variables $U, V \sim \mathcal{N}(0,1)$:
+
+$$x' = x - \tfrac{1}{2}e^{2z}h + e^z\sqrt{h}\left(\rho U + \sqrt{1-\rho^2}\,V\right), \qquad z' = z - \tfrac{1}{2}\nu^2 h + \nu\sqrt{h}\,U.$$
+
+Apply positive Gauss–Hermite quadrature weights to these Gaussian shocks. At each destination $(x', z')$, use **bilinear interpolation with nonnegative weights** to distribute probability mass to the four surrounding grid nodes. Discard transitions ending across the absorbing wall ($x' \le \log H$). The resulting finite-state transition matrix $Q$ satisfies $Q_{ij} \ge 0$ and $\sum_j Q_{ij} \le 1$. Backward propagation $v^{(k+1)} = Q v^{(k)}$ therefore guarantees nonnegative values for nonnegative payoffs. The companion notebook contains `sabr_ko_positive_markov`, which implements this construction separately from the PDE.
+
+**What this proves:** positivity of the finite-state *endpoint-killed approximation*, conditional on nonnegative quadrature and interpolation weights. **What it does not prove:** convergence to the exact continuously monitored SABR barrier price. Paths can cross and return inside a time step; volatility and forward coordinates are clamped at artificial far-field boundaries; Gaussian quadrature, time stepping, and interpolation introduce separate biases. The scheme must be refined in time, both state coordinates, Gaussian order, and domain extent before its prices can be used as independent convergence evidence. At $\nu = 0$, the reference continuous barrier price is still the analytical Black single-barrier formula, not the finite-step endpoint-killed value.
+
+**Decoder.** $U, V$ are independent unit-normal shocks, $h$ the time step, $Q$ a nonnegative matrix of approximate transition probabilities. **Intuition:** instead of giving a square on the grid a negative probability of moving diagonally, distribute its probability among possible destinations using only nonnegative fractions. This fixes a structural numerical defect, but it does not restore the missing paths between snapshots.
+
+---
+
+### 14.4E Brownian-Bridge Monitoring Correction: A Tested Approximation, Not Certification
+
+For frozen log-forward volatility $a = e^z$ during one time step $h$, conditional on two surviving log-forward endpoints $x, x' > b$, the exact probability of no crossing of a constant lower log barrier $b = \log H$ is
+
+$$p_{\mathrm{surv}}(x, x'; b, a, h) = 1 - \exp\!\left[-\frac{2(x - b)(x' - b)}{a^2 h}\right]$$
+
+(replace distances by $b - x$ and $b - x'$ for an upper barrier). Multiplying each positive quadrature transition weight by this factor accounts for intrastep crossings **exactly for the frozen-coefficient Brownian bridge**, not for the original stochastic-volatility SABR diffusion. Since the factor lies in $[0,1]$, the transition operator remains nonnegative and sub-stochastic. This also guarantees a pathwise ordering—bridge-weighted prices are bounded above by endpoint-only discrete approximations—for nonnegative payoffs.
+
+The companion `sabr_ko_bridge_positive` implements the correction. Nine illustrative comparisons over three correlations and three coupled grids showed bridge prices below endpoint-only prices in every case. These runs are **not a grid-convergence proof**: all three discretization axes changed simultaneously, the far-field domain remained fixed, and Gaussian order was fixed at three. Under stochastic volatility, the within-step bridge is only a local frozen-volatility approximation; a consistent continuous-monitoring error analysis must be established separately.
+
+**Intuition:** looking only at the beginning and end of a journey misses a detour through a forbidden zone. A bridge correction estimates that missing detour, but the estimate is exact only if the randomness follows the assumed Brownian rule during the interval. **Decoder.** $a$ is instantaneous log-forward volatility, $h$ the interval length in years, $x - b$ log-distance from a lower wall, and $Q$ the numerical transition operator. The full nine-case register is `MASTER11_SABR_BRIDGE_SWEEP.json`.
+
+---
+
+### 14.4F Independent Black-Limit Regression: Failed Convergence Gate
+
+The bridge-weighted SABR comparator was next tested at $\nu = 0$ against an independently integrated killed Black log-forward density. For $F_0 = K = 100$, lower barrier $H = 80$, $\alpha = 0.2$, $T = 1$, zero forward drift, and no discount factor, the analytical down-and-out call reference (verified both by killed-density quadrature and closed-form reflection $C_{\mathrm{BS}}(100,100) - \frac{100}{80}C_{\mathrm{BS}}(64,100)$) is **7.876586685724**.
+
+With 80 forward intervals, 8 volatility intervals, five Gaussian quadrature nodes per dimension, and a fixed artificial domain, time steps 12, 24, 48, and 96 returned respectively:
+* **12 steps:** `7.92644448` (error `+0.049858`)
+* **24 steps:** `8.00020872` (error `+0.123622`)
+* **48 steps:** `7.95865728` (error `+0.082071`)
+* **96 steps:** `8.37322102` (error `+0.496634`)
+
+Errors are non-monotone and actually blow up to **0.496634** at 96 steps!
+
+**This fails the Black-limit time-refinement acceptance gate.** The numerical comparator remains an educational research prototype, not a validated continuous SABR barrier pricer. The positive transition matrix and bridge/endpoint ordering are true structural properties of the discrete construction, but do not imply consistency or convergence: as $h \to 0$, shrinking transition variance $\sigma\sqrt{h}$ becomes narrower than the fixed spatial grid spacing $\Delta x$, so bilinear interpolation introduces heavy numerical diffusion. Before any production claim, independently refine quadrature order, spatial dimensions, time steps, and domains, and demonstrate stable convergence to Black at $\nu = 0$ and independent stochastic-volatility benchmarks at $\nu > 0$.
+
+**Decoder.** $\nu$ is volatility-of-volatility; setting it to zero freezes the volatility factor. *Non-monotone* means that more time steps do not consistently bring the estimate closer to the reference. **Intuition:** taking smaller steps does not guarantee a better journey if the map grid and interpolation rule are too coarse for the shrinking step size.
+
+---
+
+### 14.4G Correct the Black-Limit Numerical Branch Without Disguising the Failed SABR Solver
+
+Because the original positive bridge transition approximation **failed** the $\nu = 0$ refinement gate (Section 14.4F), we preserve that failure as evidence and introduce a separately named **guarded research entry point**, `sabr_ko_guarded`. For the exact constant-volatility case $\nu = 0$, it evaluates the GBM killed transition density by adaptive quadrature with an explicitly split strike kink. For $\nu > 0$ it delegates to the existing experimental frozen-volatility bridge scheme, which remains *uncertified*. This is a model-consistent analytical fallback, **not a repair of the SABR time-stepping algorithm**.
+
+For a lower wall in log-distance coordinates $x = \log(F_0/H) > 0$, $y > 0$, and zero-drift forward price, the log drift is $\mu = -\alpha^2/2$. The exact killed density is
+
+$$p^A(T, y \mid x) = \frac{e^{-(y - x - \mu T)^2/(2\alpha^2 T)} - e^{-2\mu x/\alpha^2}e^{-(y + x - \mu T)^2/(2\alpha^2 T)}}{\alpha\sqrt{2\pi T}}.$$
+
+Integrating $\max(H e^y - K, 0)$ (or the put payoff) against this density gives the **undiscounted** continuously monitored barrier value in the $T$-forward measure. The upper-wall version uses the reflected coordinate $-\log(F/H)$ and opposite log drift. The code integrates over a conservative finite Gaussian tail rather than passing an exponentially growing payoff to an infinite-range quadrature, which can otherwise encounter floating-point overflow. Tail cutoff, quadrature tolerance, payment currency, and numeraire remain explicit limitations.
+
+**Verified example:** $F_0 = K = 100$, $H = 80$, $\alpha = 20\%$, $T = 1$, $\nu = 0$ gives an undiscounted down-and-out call value of **7.876586685724**, agreeing with the independent killed-density benchmark to within $5\times 10^{-12}$ in this case. The original failed 12/24/48/96-step prices are retained in Section 14.4F. **No production-level SABR validation is claimed.**
+
+**Intuition:** When volatility stops moving, we already know the exact Brownian survival mathematics. Use it instead of forcing an inaccurate numerical approximation to pretend it has converged. **Decoder.** $\nu$ is volatility-of-volatility, $\alpha$ constant volatility in the limit, $p^A$ surviving probability density, $H$ barrier, and $K$ strike.
+
+---
+
+### 14.4H Independent Path Simulation with Statistical Error Bars (Research-Only)
+
+To eliminate spatial grid interpolation error entirely, the companion `sabr_mc_validation.py` provides a separately constructed path simulation of beta-one SABR. It simulates the log-volatility process with its exact per-step increment and the log-forward process with frozen starting volatility, applying the conditional Brownian-bridge survival factor to each simulated interval. The resulting estimator is a **continuous-barrier approximation**, not an exact stochastic-volatility first-passage simulator. The sample standard deviation of weighted payoffs divided by the square root of the number of paths estimates **sampling error only**, not discretisation bias.
+
+At $F_0 = K = 100$, lower wall $80$, $T = 1$, initial volatility $0.2$, correlation $-0.3$, and 120,000 paths, the $\nu = 0$ runs with 16, 32, 64, and 128 steps yielded prices **7.88884, 7.84352, 7.90799, and 7.93518**; their respective standard errors were approximately **0.03793, 0.03777, 0.03794, and 0.03799**. All four are within two estimated standard errors of the continuous Black reference **7.876586685724**. This supports *sampled Black-limit statistical compatibility*, not strict convergence. The $\nu = 0.35$ results are in `MASTER11_SABR_MC_RESULTS.json`; they lack an independent exact SABR reference. One seed and fixed path count cannot isolate temporal bias. Domain convergence is inapplicable to this unbounded path simulation, but remains outstanding for the existing grid solvers.
+
+**Operational gate:** Do not label either grid solver or this Monte Carlo estimator production-certified. Required further evidence includes a stable time-refinement extrapolation with statistical confidence intervals, a second independent SABR method, strong-vol-of-vol and near-barrier stress tests, variance controls, discount/numeraire reconciliation, independent code review, and formal model-risk approval. **Intuition:** an estimate with an error bar can agree with the right answer without proving its algorithm becomes exact when refined. **Decoder.** $\nu$ is vol-of-vol; standard error quantifies finite-sample uncertainty, not mathematical approximation error.
+
+---
+
+### 14.4I Paired Time Refinement with Common Brownian Paths
+
+To distinguish **time-step bias** from ordinary Monte Carlo noise, simulate one fine Brownian path and construct its coarser increments by summing adjacent fine increments. This ensures the 32-, 64-, and 128-step calculations experience the **same underlying Brownian shocks**, rather than unrelated simulations. For each path, subtract the coarse weighted payoff from the fine weighted payoff, then compute the mean and standard error of those *paired differences*. This is far more informative than subtracting two independently noisy sample means.
+
+The companion `sabr_coupled_refinement.py` performed 80,000 common-path comparisons for beta-one SABR, $F_0 = K = 100$, lower wall $80$, $T = 1$, $\alpha_0 = 0.2$, $\rho = -0.3$. For $\nu = 0.35$, the 32-, 64-, and 128-step estimates were **7.80262635**, **7.80019293**, and **7.80193025**. The paired 32-to-64 change was **-0.00243342** with standard error **0.00236380**; the 64-to-128 change was **+0.00173732** with standard error **0.00168109**. Neither change is distinguishable from zero at a conventional two-standard-error threshold. At $\nu = 0$, the paired changes were **-0.00031940 ± 0.00082246** and **-0.00086420 ± 0.00073346**, respectively, where the $\pm$ quantities are one standard error.
+
+**What this establishes:** the sampled time-step changes are small relative to their paired sampling uncertainty in this parameter case. **What it does not establish:** a proven convergence rate, absence of common bias across all time steps, exact stochastic-volatility intrastep survival, or correctness of the separate grid PDE. The frozen-volatility bridge and Euler log-forward approximations still need independent error analysis. **Decoder.** $\nu$ is vol-of-vol; *paired standard error* measures uncertainty in the difference between two approximations on the same random paths. **Intuition:** compare two maps using the same journey rather than comparing two different journeys and blaming the maps for the difference.
+
+---
+
+### 14.4J Why We Changed Numerical Strategy: Conditional Monte Carlo and Killed Gaussian Quadrature
+
+**The development record, not a retrospective success story.** We first used a two-dimensional SABR finite-difference PDE (Section 14.4C). Its centred mixed-derivative stencil had negative off-diagonal coefficients, and its volatility and distant-forward boundaries were not independently justified. We then tried a nonnegative Gaussian-transition matrix (Section 14.4D): although the discrete transition weights were positive, the $\nu = 0$ Black-limit time-refinement test failed (Section 14.4F), with the 96-step value `8.37322102` against the exact `7.876586685724`. A frozen-volatility Brownian-bridge weighting (Section 14.4E) fixed an important *monitoring approximation* but not the grid-convergence failure. A guarded exact Black fallback (Section 14.4G) restored the known limit without repairing the stochastic-volatility solver. Finally, ordinary and paired Monte Carlo (Sections 14.4H–14.4I) showed statistically compatible prices in selected cases, but neither gave an independently certified continuous SABR first-passage value. These are distinct failures and successes; none should be erased by the new method.
+
+**The change of strategy.** Rather than discretise the entire correlated two-dimensional PDE, condition on the volatility-driving Brownian path. Under beta-one SABR and the chosen forward measure,
+
+$$\frac{dF_t}{F_t} = \alpha_t\,dW_t^F, \qquad d\alpha_t = \nu\alpha_t\,dW_t^\alpha, \qquad dW_t^F = \rho\,dW_t^\alpha + \sqrt{1-\rho^2}\,dW_t^\perp.$$
+
+The last Brownian motion is independent of the volatility driver. Itô's lemma and integration give
+
+$$X_T = X_0 - \tfrac{1}{2}I_T + \rho J_T + \sqrt{1-\rho^2}\int_0^T \alpha_t\,dW_t^\perp,$$
+
+where $X_t = \log F_t$, $I_T = \int_0^T \alpha_t^2\,dt$, and $J_T = \int_0^T \alpha_t\,dW_t^\alpha$. Conditional on the **full volatility-driving path**, the final stochastic integral is Gaussian with mean zero and variance $(1-\rho^2)I_T$. Thus one source of randomness can be integrated out analytically rather than simulated. For $\nu > 0$, integrating $d\alpha_t = \nu\alpha_t\,dW_t^\alpha$ directly gives $J_T = (\alpha_T - \alpha_0)/\nu$ (no extra drift term belongs in this identity). At $\nu = 0$, $\alpha$ is constant, while $J_T = \alpha_0 W_T^\alpha$ is still random when conditioning on the driving Brownian path. These statements concern the terminal conditional law; a barrier additionally depends on the conditional **entire path**.
+
+**Stepwise conditional approximation.** On an interval of length $h$, freeze volatility at $a_i$, simulate the volatility-driver increment $\Delta W_i^\alpha$, and approximate the conditional log-forward increment by
+
+$$m_i = -\tfrac{1}{2}a_i^2 h + \rho a_i\Delta W_i^\alpha, \qquad v_i = (1-\rho^2)a_i^2 h.$$
+
+Conditional on the sampled increments, approximate the residual log-forward movement as Brownian with constant drift rate $m_i/h$ and variance rate $v_i/h$. Its exact **within-that-approximating-model** killed transition density above a lower log barrier $b$ is
+
+$$k_i^A(y \mid x) = \frac{1}{\sqrt{2\pi v_i}}\left[\exp\!\left(-\frac{(y - x - m_i)^2}{2v_i}\right) - \exp\!\left(-\frac{2m_i(x - b)}{v_i}\right)\exp\!\left(-\frac{(y + x - 2b - m_i)^2}{2v_i}\right)\right], \quad x, y > b.$$
+
+The second term is the weighted reflection image. It removes paths that touch and recover *inside the frozen conditional interval*. Define the one-dimensional backward operator
+
+$$(\mathcal{K}_i f)(x) = \int_b^\infty f(y)\,k_i^A(y \mid x)\,dy.$$
+
+Compose the operators for all intervals, apply the terminal payoff, and average over outer volatility-driver paths. This is a **Monte Carlo outer loop + one-dimensional killed-kernel quadrature inner loop**. The prototype `sabr_conditional_killed` uses uniform midpoint quadrature on a finite log-price interval. It does **not** implement the full heat-potential/Volterra solver of Lipton and Sepp, and the sampled increment approximation does not reproduce the exact conditional drift trajectory within each interval. Therefore its continuously monitored SABR result is still approximate.
+
+**Why this helps.** The original PDE had to move a probability cloud across a two-dimensional grid while enforcing a barrier. The new method simulates one stochastic driver and integrates the remaining Gaussian probability on a one-dimensional alive domain. The killed kernel embeds within-step absorption, so there is no need to invent a negative-probability mixed-derivative stencil. But a positive kernel and a plausible price still do not prove convergence.
+
+**Independent Black-limit evidence.** With $F_0 = K = 100$, $H = 80$, $T = 1$, $\alpha_0 = 0.2$, $\nu = \rho = 0$, and an undiscounted forward-measure payoff, the exact killed-Gaussian benchmark is **7.876586685724**. The new midpoint quadrature returned:
+* **80 log-grid cells:** `7.88929667` (abs error `0.0127100`)
+* **160 log-grid cells:** `7.87843404` (abs error `0.00184735`)
+* **320 log-grid cells:** `7.87573405` (abs error `0.000852636`)
+
+With constant coefficients, results were nearly unchanged across 4, 8, and 16 time slices for each grid size. This is useful spatial-refinement evidence, though **not yet a demonstrated asymptotic convergence order**, and the remaining error is too large for production pricing. The full nine-case record is supplied in `CONDITIONAL_HYBRID_TESTS.json`.
+
+**Math decoder:** $F$ forward price, $\alpha$ stochastic volatility, $\nu$ volatility-of-volatility, $\rho$ shock correlation, $W^\perp$ independent Brownian driver, $I_T$ integrated variance, $J_T$ correlated stochastic integral, $m_i$ conditional log increment, $v_i$ residual conditional variance, $b$ lower log barrier, $k_i^A$ killed transition density, and $\mathcal{K}_i$ the surviving continuation-value operator. **School-level intuition:** instead of throwing dice for two kinds of uncertainty, throw dice for volatility and calculate the remaining range of price outcomes by weighted integration. The mirror term removes paths that hit the wall during each simplified step.
+
+**Remaining gates:** separately refine volatility-path time steps, quadrature cell count, quadrature order, upper domain, and outer Monte Carlo paths; compare the $\rho = 0$ time-change solution, the $\nu = 0$ exact Black result, and an independent correlated-volatility solver; control kernel cancellation near the wall; test near-wall/high-$\nu$/high-$|\rho|$ cases. Until these are met, the hybrid is a **research implementation**, not a production model.
+
+**Primary research connection:** Lipton, A. and Sepp, A. (2022), *Toward an efficient hybrid method for pricing barrier options on assets with stochastic volatility*, arXiv:2202.07849, https://arxiv.org/abs/2202.07849. Their conditional heat-potential approach motivates this architecture; the present finite-grid midpoint implementation is a different, simpler numerical approximation and must not be described as their verified algorithm.
+
+---
+
+### 14.4K Stable Killed-Kernel Evaluation Near the Barrier
+
+The reflected Gaussian formula in Section 14.4J subtracts two nearly equal exponentials near the absorbing wall. That is mathematically correct, but in IEEE-754 floating-point arithmetic it can suffer **catastrophic cancellation** when $x$ or $y$ is close to the wall.
+
+To fix this algebraically before touching floating point, rewrite the kernel in log-distances above the barrier, $x' = x - b > 0$ and $y' = y - b > 0$ (relabelled $x, y > 0$ below for compactness), with conditional mean increment $m$ and variance $v > 0$:
+
+$$k^A(y \mid x) = \frac{1}{\sqrt{2\pi v}}\left[\exp\!\left(-\frac{(y - x - m)^2}{2v}\right) - \exp\!\left(-\frac{2mx}{v} - \frac{(y + x - m)^2}{2v}\right)\right].$$
+
+**Derive the stable factored form step by step:**
+1. Factor out the unrestricted Gaussian $\frac{1}{\sqrt{2\pi v}}\exp\!\left(-\frac{(y - x - m)^2}{2v}\right)$ from both terms.
+2. Compute the difference between the second exponent and the first exponent:
+   $$\begin{aligned}
+   \Delta_{\mathrm{exp}} &= \left[-\frac{2mx}{v} - \frac{(y + x - m)^2}{2v}\right] - \left[-\frac{(y - x - m)^2}{2v}\right] \\
+   &= \frac{-4mx - \big[(y+x)^2 - 2m(y+x) + m^2\big] + \big[(y-x)^2 - 2m(y-x) + m^2\big]}{2v} \\
+   &= \frac{-4mx - 4xy + 4mx}{2v} = -\frac{2xy}{v}.
+   \end{aligned}$$
+   Notice that every $m$ term cancels identically!
+3. Substitute $\Delta_{\mathrm{exp}} = -2xy/v$ back in to obtain the factored kernel:
+
+$$p^A(y \mid x) = \frac{e^{-(y - x - m)^2/(2v)}}{\sqrt{2\pi v}}\left[1 - e^{-2xy/v}\right].$$
+
+Evaluate the bracket using `-np.expm1(-2 * x * y / v)` rather than subtracting `1 - np.exp(...)`. When $2xy/v$ is tiny near the barrier, `expm1` preserves full machine precision instead of losing leading digits. The resulting expression is strictly nonnegative without clipping and vanishes smoothly at either absorbing boundary ($x \downarrow 0$ or $y \downarrow 0$). **Everyday intuition:** rather than subtracting two almost identical large numbers, compute their small difference directly using a numerical function designed for that purpose.
+
+The self-contained notebook function `killed_gaussian_stable` has been independently checked by integrating its density against the closed-form survival probability for nine starting-distance/drift combinations, and by testing positive finite values very near the wall. The tests passed at absolute tolerance $10^{-10}$ for the nine integrals. **Scope:** this establishes a stable kernel calculation for a single constant-coefficient conditional interval. It does not prove convergence of the outer SABR volatility-path approximation, the finite-domain quadrature, or the complete continuously monitored barrier price.
+
+**Decoder.** $x, y$ are distances above the log barrier, $m$ is conditional mean log increment, $v$ its variance, and $p^A$ is the absorbing transition density. When $v \to 0$, the limiting deterministic transition needs separate treatment; the function intentionally rejects nonpositive variance.
+
+---
+
+### 14.4L Synthesis: The Craft of Quantitative Modelling—Where the Hair-Pulling Begins
+
+> **A mathematical proof tells us what must be true under its assumptions. It does not promise that our first numerical implementation will reproduce it.**
+
+Quantitative modelling is both a science and a craft. The science supplies probability measures, stochastic calculus, boundary conditions, existence arguments, and exact limiting identities. The craft is choosing representations, grids, quadratures, transformations, tolerances, and diagnostics that make those identities numerically accessible. Neither substitutes for the other. A beautiful equation can be implemented badly; a stable-looking price can solve the wrong problem.
+
+This chapter deliberately preserves our real development history (Sections 14.4B–14.4K):
+* We began with a **two-dimensional SABR PDE** (`14.4C`). Its mixed-derivative stencil lacked a straightforward positivity guarantee, and the artificial boundaries needed more justification.
+* We tried a **positive Markov transition matrix** (`14.4D`) and added **Brownian-bridge survival weights** (`14.4E`). Its entries were nonnegative, yet its Black-limit prices **did not converge** under fixed-grid time refinement (`14.4F`): at 96 steps it returned `8.37322102` against the exact benchmark `7.876586685724`.
+* We introduced an **exact Black-limit fallback** (`14.4G`), which restored the known special case **without repairing** the general solver.
+* **Monte Carlo with paired paths** (`14.4H`–`14.4I`) gave stable local comparisons, but sampling compatibility was not a proof of unbiased continuous-SABR pricing.
+* We therefore **changed the decomposition itself** (`14.4J`), conditioning on volatility paths and integrating the remaining one-dimensional killed Gaussian transition. Spatial refinement was encouraging, though still imperfect.
+* Finally, a near-wall cancellation risk led us to **factor the reflection kernel and use `expm1`** (`14.4K`), passing local survival-integral tests. This last result verifies the local kernel, **not** the entire hybrid pricing engine.
+
+#### What Readers Should Learn from This Sequence
+
+1. **State the theorem and its assumptions.** Exactness belongs to a particular model, monitoring convention, payoff currency, and measure.
+2. **Build the simplest independent benchmark first.** The $\nu = 0$ Black barrier case was more revealing than attractive stochastic-volatility outputs.
+3. **Separate errors.** Model error, barrier-monitoring bias, time stepping, quadrature, boundary truncation, and Monte Carlo noise are not interchangeable.
+4. **Change one numerical axis at a time.** A coupled refinement can conceal the source of an error; positivity alone cannot establish convergence.
+5. **Do not cosmetically fix failed mathematics.** Clipping a negative probability or forcing a price into bounds can hide the symptom rather than cure the scheme.
+6. **Preserve failed experiments.** Keep parameters, random seeds, reference values, errors, and the exact version of the code. A failure is evidence, not embarrassment.
+7. **Be willing to change representation.** Conditional expectation and killed-kernel quadrature changed the problem's numerical structure instead of adding more patches to a fragile two-dimensional stencil.
+8. **Use explicit release gates.** A passed unit test is not a production model approval. Independent implementation, stress testing, model-risk review, and governance remain separate obligations.
+
+#### A Practical Research Notebook Contract
+
+For each experiment, record: **hypothesis; mathematical identity or limiting case; implementation; parameter set; numerical resolution; expected result; observed result; uncertainty; pass/fail; diagnosis; next experiment.** Never replace an earlier failed output with a later successful one without retaining the historical record. When an error source remains unknown, say *unknown* rather than manufacturing an explanation.
+
+**For a younger reader:** solving a differential equation on paper is like designing a bridge. Writing a numerical solver is like building that bridge out of real materials, with finite measurements and imperfect tools. The design equations matter enormously, but the structure still needs load tests. Some of the most useful learning begins when the first test fails.
+
+**For the practicing quant:** the hair-pulling usually starts after the theorem. That is not evidence that mathematical rigor is unimportant. It is precisely why proofs, independent benchmarks, numerical analysis, and engineering discipline must work together. The art is choosing the right approximation; the science is showing what it actually computes and how far its answer can be trusted.
+
+**Decoder:** $\nu$ is SABR volatility-of-volatility; *Black limit* means constant volatility when $\nu = 0$ in lognormal SABR; *killed kernel* is a transition density that excludes barrier-hit paths; *convergence* means the approximation approaches a specified target as numerical errors are controlled. A near-zero change between two numerical prices is not, by itself, convergence.
+
 
 
 ## 14.5 Local Stochastic Volatility (LSV) and Modern SLV Frameworks
@@ -2875,13 +4091,25 @@ where $V_t$ is a correlated stochastic variance or volatility factor ($d\langle 
 
 ### Gyöngy's Theorem and Non-Parametric Leverage
 
-In standard non-parametric LSV (Lipton; Guyon and Henry-Labordère [R22]), $L(S_t, t)$ is a general **leverage surface** calibrated to match the market Dupire local-volatility surface $\sigma_{loc}(S, t)$. By Gyöngy's Markovian projection theorem, the LSV diffusion (76a) reproduces the exact marginal distributions—and therefore every European vanilla option price—of $\sigma_{loc}(S, t)$ under the existence and regularity hypotheses of Markovian projection, when the conditional-variance identity holds:
+In standard non-parametric LSV (Lipton; Guyon and Henry-Labordère [R22]), $L(S_t, t)$ is a general **leverage surface** calibrated to match the market Dupire local-volatility surface $\sigma_{\mathrm{loc}}(S, t)$.
 
-$$\sigma_{loc}^2(K, t) = \mathbb E^{\mathbb Q}\!\left[L^2(S_t, t)\,\sigma^2(V_t) \;\middle|\; S_t = K\right] = L^2(K, t)\,\mathbb E^{\mathbb Q}\!\left[\sigma^2(V_t) \;\middle|\; S_t = K\right]. \tag{76b}$$
+**Move 1: Write the instantaneous spot variance under both models.** In Dupire's local-volatility model, the conditional variance of $\frac{dS_t}{S_t}$ given $S_t = K$ is $\sigma_{\mathrm{loc}}^2(K, t)\,dt$. In the LSV diffusion (76a), squaring the diffusion term gives
 
-Solving for the leverage surface yields the fundamental non-parametric LSV calibration identity:
+$$\mathbb{E}^{\mathbb{Q}}\!\left[\left(\frac{dS_t}{S_t}\right)^2 \,\middle|\, S_t = K\right] = \mathbb{E}^{\mathbb{Q}}\!\left[L^2(S_t, t)\,\sigma^2(V_t) \,\middle|\, S_t = K\right] dt.$$
 
-$$\boxed{L(K, t) = \frac{\sigma_{loc}(K, t)}{\sqrt{\mathbb E^{\mathbb Q}\!\left[\sigma^2(V_t) \;\middle|\; S_t = K\right]}}.} \tag{76c}$$
+**Move 2: Pull the deterministic leverage function outside the expectation.** Because $L(S_t, t)$ is a deterministic function of $(S_t, t)$, conditioning on $S_t = K$ freezes its value at $L(K, t)$:
+
+$$\mathbb{E}^{\mathbb{Q}}\!\left[L^2(S_t, t)\,\sigma^2(V_t) \,\middle|\, S_t = K\right] = L^2(K, t)\,\mathbb{E}^{\mathbb{Q}}\!\left[\sigma^2(V_t) \,\middle|\, S_t = K\right].$$
+
+**Move 3: Equate to $\sigma_{\mathrm{loc}}^2(K, t)$ and isolate $L(K, t)$.** By **Gyöngy's Markovian projection theorem**, the LSV diffusion (76a) reproduces the exact one-time marginal distributions—and therefore every European vanilla option price—of $\sigma_{\mathrm{loc}}(S, t)$ under the existence and regularity hypotheses of Markovian projection, whenever the conditional-variance identity holds:
+
+$$\sigma_{\mathrm{loc}}^2(K, t) = \mathbb{E}^{\mathbb{Q}}\!\left[L^2(S_t, t)\,\sigma^2(V_t) \,\middle|\, S_t = K\right] = L^2(K, t)\,\mathbb{E}^{\mathbb{Q}}\!\left[\sigma^2(V_t) \,\middle|\, S_t = K\right]. \tag{76b}$$
+
+Dividing both sides by $\mathbb{E}^{\mathbb{Q}}\!\left[\sigma^2(V_t) \mid S_t = K\right]$ and taking the positive square root yields the fundamental non-parametric LSV calibration identity:
+
+$$\boxed{L(K, t) = \frac{\sigma_{\mathrm{loc}}(K, t)}{\sqrt{\mathbb{E}^{\mathbb{Q}}\!\left[\sigma^2(V_t) \;\middle|\; S_t = K\right]}}.} \tag{76c}$$
+
+*(Note: Because the joint distribution of $(S_t, V_t)$ in the denominator itself evolves under $L(\cdot, s)$ for $s < t$, `(76c)` is a nonlinear fixed-point relation solved forward in time via Fokker–Planck forward induction or particle methods, not an explicit closed-form formula.)*
 
 **Plain English:** $L(K, t)$ divides the market Dupire local volatility by the conditional root-mean-square stochastic volatility at spot $K$ and time $t$. When the stochastic vol backbone already explains the smile, $L(K,t) \approx 1$; wherever market skew deviates, $L(K,t)$ bends the local diffusion to restore exact vanilla calibration while preserving stochastic vol-of-vol dynamics for barrier survival.
 
@@ -2893,23 +4121,82 @@ Exotic FX and equity desks choose among three primary SLV architectures dependin
 | :--- | :--- | :--- | :--- | :--- |
 | **Heston-SLV** *(Lipton / Guyon–Henry-Labordère)* | **CIR square-root variance:** $dv_t = \kappa(\theta - v_t)dt + \xi\sqrt{v_t}\,dW_t^{(2)}$ | Non-parametric Dupire leverage surface $L(S_t, t)$ via (76c) | Forward Fokker–Planck 2D PDE or Particle Monte Carlo [R22] | Exact vanilla surface fit; requires careful wing regularization where conditional particle density is sparse |
 | **OU-SLV** *(Stein–Stein / Schöbel–Zhu + Dupire)* | **Gaussian OU volatility** *(HW1F-style SDE)*: $d\sigma_t = \kappa(\theta - \sigma_t)dt + \xi\,dW_t^{(2)}$ | Non-parametric Dupire leverage surface $L(S_t, t)$ via (76c) | Forward Fokker–Planck PDE / Particle MC; Gaussian vol transitions | Analytic Gaussian transition for $\sigma_t$, though $\sigma_t$ can cross zero (requiring $\sigma_t^2$ variance mapping) |
-| **Murex Tremor** *(Pascal Tremoureux, 2008)* | **CIR square-root variance** ($v_t$) with an explicit **mixing cursor** $\eta \in [0, 1]$ scaling vol-of-vol $\xi$ | **Parametric capped parabola:** $g(f) = \min(a + bf + cf^2, \text{cap}_f)$ | Fast curve-fitting (Levenberg–Marquardt) to vanilla quotes + 2D PDE / GPU MC | Avoids noisy non-parametric Dupire division; cursor $\eta$ smoothly dials between pure LV ($\eta=0$) and pure SV ($\eta=1$) |
+| **Murex Tremor** *(Pascal Tremoureux, 2008)* | **CIR square-root variance** ($v_t$) with an explicit **mixing cursor** $\eta \in [0, 1]$ scaling vol-of-vol $\xi$ | **Parametric capped parabola:** $g(f) = \min(a + bf + cf^2, \mathrm{cap}_f)$ | Fast curve-fitting (Levenberg–Marquardt) to vanilla quotes + 2D PDE / GPU MC | Avoids noisy non-parametric Dupire division; cursor $\eta$ smoothly dials between pure LV ($\eta=0$) and pure SV ($\eta=1$) |
 
-**Reading the table:**
+---
 
-1. **Why Tremor differs from Dupire-over-OU:** Pascal Tremoureux's **Tremor model** (developed at Murex and independently validated by Wystup, 2011) is *not* an Ornstein–Uhlenbeck volatility process over a non-parametric Dupire surface. Rather, it pairs a **Heston/CIR square-root variance process** with a **parametric capped quadratic local-volatility function** $g(f)$ and an explicit **mixing cursor** $\eta \in [0, 1]$. Setting $\eta = 0$ collapses the model to pure local volatility; raising $\eta \to 1$ shifts forward-smile dynamics toward pure stochastic volatility without destabilizing calibration during liquidity crunches. The design motivation is to capture short-dated tail risk and sudden spot–volatility shocks ("tremors" in instantaneous variance) alongside long-dated smile dynamics, so that both short-maturity wings and forward-starting barrier hit probabilities reflect realistic spot–vol feedback. In the broader literature, "Tremor-style" LSV is sometimes used more loosely to describe multi-timescale or regime/jump-modulated volatility shocks layered on a continuous leverage surface; the Murex Tremor specification above is the concrete, parametrically calibrated member of that family.
+#### 1. Plain-English Decoder: Every Parameter & Symbol in the Table
 
-2. **Non-parametric Particle / Fokker–Planck Calibration (Heston-SLV & OU-SLV):** When using a full non-parametric Dupire leverage surface $L(S_t, t)$ instead of Tremor's parabola, computing $\mathbb E^{\mathbb Q}[\sigma^2(V_t) \mid S_t = K]$ in (76c) is circular because the joint transition density $p(t, S, V)$ depends on $L(S, t)$. Following **Guyon and Henry-Labordère's particle method** [R22]:
-   * **Step 1 (Forward Sweep):** Evolve $M$ correlated paths $(S_t^{(m)}, V_t^{(m)})$ from $t_k$ to $t_{k+1}$ using the known leverage slice $L(\cdot, t_k)$ (or advance the 2D forward Kolmogorov PDE).
-   * **Step 2 (Conditional Variance Regression):** Estimate $\mathbb E[\sigma^2(V_{t_{k+1}}) \mid S_{t_{k+1}} = K]$ across spot buckets via kernel smoothing or cubic-spline regression, clamping wing ratios where particle density is sparse.
-   * **Step 3 (Leverage Update):** Update $L(K, t_{k+1}) = \sigma_{loc}(K, t_{k+1}) / \sqrt{\widehat{\mathbb E}[\sigma^2(V_{t_{k+1}}) \mid S_{t_{k+1}} = K]}$ and advance to the next time slice.
-   * **Step 4 (Barrier Pricing & Greeks):** Once $L(S, t)$ (or Tremor's parametric $g(f)$) is calibrated, price continuously monitored barriers either via a **2D absorbing ADI PDE** with absorbing boundary $V(t, H, v) = 0$ or via **Brownian-bridge-corrected SLV Monte Carlo** using local step volatility $\sigma_{\text{eff}, i} = L(S_{t_i}, t_i)\sigma(V_{t_i})$.
+Before deriving the equations behind each architecture, read every symbol in the table as a physical knob on the volatility engine:
 
-3. **The "Pascal SLV" calibration scheme:** The same forward-sweep / conditional-regression / leverage-update loop above is often labelled a **Pascal SLV calibration scheme** when it is combined with the forward Fokker–Planck equation (solved on the joint $(S,V)$ grid via ADI finite differences coupled with non-parametric kernel regression or binning across Monte Carlo particles). The name should *not* be read as a uniquely verified "Pascal method"—it is a descriptive label for the family of forward-Kolmogorov plus conditional-expectation calibration algorithms popularised by Guyon–Henry-Labordère and subsequently implemented in various desk frameworks.
+* **Mean-Reversion Speed ($\kappa > 0$):** How strongly volatility is pulled back toward its long-run average—like a rubber band snapping a stretched volatility spike back toward normal levels over characteristic timescale $1/\kappa$.
+* **Long-Run Level ($\theta > 0$):** The equilibrium variance (in Heston/Tremor, where $v_t \to \theta$) or equilibrium volatility (in OU-SLV, where $\sigma_t \to \theta$) that the market drifts toward over long maturities.
+* **Vol-of-Vol ($\xi > 0$):** How violently the stochastic driver wiggles on its own random coin flip $dW_t^{(2)}$. Higher $\xi$ fattens the tails of future volatility and controls the curvature (butterfly / Volga) of the smile.
+* **Spot–Vol Correlation ($\rho \in (-1, 1)$):** How strongly spot shocks $dW_t^{(1)}$ and volatility shocks $dW_t^{(2)}$ move together ($d\langle W^{(1)}, W^{(2)}\rangle_t = \rho\,dt$). Negative $\rho$ means market sell-offs trigger immediate volatility spikes.
+* **CIR Square-Root Variance ($v_t$):** Used in Heston-SLV and Murex Tremor. Because the diffusion term is $\xi\sqrt{v_t}\,dW_t^{(2)}$, volatility fluctuations shrink toward zero as $v_t \downarrow 0$, keeping variance nonnegative (and strictly positive when the Feller condition $2\kappa\theta > \xi^2$ holds).
+* **Gaussian OU Volatility ($\sigma_t$):** Used in OU-SLV (Stein–Stein / Schöbel–Zhu). Here $\sigma_t$ itself follows a normal (Hull–White 1-Factor style) process with constant diffusion $\xi\,dW_t^{(2)}$. Because $\sigma_t$ can briefly dip below zero, spot variance is mapped through $\sigma_t^2$ in Gyöngy's projection.
+* **Mixing Cursor ($\eta \in [0, 1]$) & Capped Parabola $g(f)$:** Used in Murex Tremor. Instead of solving a 2D Fokker–Planck PDE at every strike and time, Tremor scales effective vol-of-vol by $\eta\xi$ and absorbs the remaining skew via a smooth quadratic curve $g(f)$ in log-moneyness $f$, capped at $\mathrm{cap}_f$ so extreme wings cannot explode.
+
+---
+
+#### 2. Hand-Held Derivation A: How Non-Parametric Fokker–Planck Calibration Solves the Circularity in (76c)
+
+In **Heston-SLV** and **OU-SLV**, the leverage function $L(K, t)$ in (76c) looks deceptively simple—until you try to evaluate the conditional expectation in its denominator:
+
+$$L(K, t) = \frac{\sigma_{\mathrm{loc}}(K, t)}{\sqrt{\mathbb{E}^{\mathbb{Q}}\!\left[\sigma^2(V_t) \;\middle|\; S_t = K\right]}}. \tag{76c}$$
+
+**Why is this circular?** To compute $\mathbb{E}^{\mathbb{Q}}[\sigma^2(V_t) \mid S_t = K]$, we need the joint probability density $p(t, S, V)$ of spot and volatility at time $t$. Yet $p(t, S, V)$ was generated by evolving the SDE from $0$ to $t$ using $L(S_s, s)$! We cannot know today's slice $L(\cdot, t)$ until we know how the probability cloud arrived at time $t$.
+
+**Move 1: Write the conditional expectation in terms of the joint density $p(t, K, v)$.** By the definition of conditional probability density $p_{V \mid S}(v \mid S_t = K) = \frac{p(t, K, v)}{\int p(t, K, u)\,du}$, the denominator of (76c) is the ratio of two 1D integrals across the volatility dimension:
+
+$$\mathbb{E}^{\mathbb{Q}}\!\left[\sigma^2(V_t) \;\middle|\; S_t = K\right] = \frac{\displaystyle\int \sigma^2(v)\,p(t, K, v)\,dv}{\displaystyle\int p(t, K, v)\,dv}.$$
+
+*(In Heston-SLV, $\sigma^2(v) = v$; in OU-SLV, $\sigma^2(v) = v^2$.)*
+
+**Move 2: Evolve $p(t, S, V)$ forward in time via the 2D Fokker–Planck (forward Kolmogorov) PDE.** Rather than solving backward from expiry $T$ like a pricing PDE, the transition density $p(t, S, v)$ marches **forward** from a Dirac delta spike at $(S_0, V_0)$ at $t = 0$. For Heston-SLV under risk-neutral drift $\mu_t = r_t - q_t$:
+
+$$\frac{\partial p}{\partial t} = -\frac{\partial}{\partial S}\big(\mu_t S\,p\big) - \frac{\partial}{\partial v}\big(\kappa(\theta - v)\,p\big) + \frac{1}{2}\frac{\partial^2}{\partial S^2}\!\left(L^2(S,t)\,v S^2\,p\right) + \frac{\partial^2}{\partial S\,\partial v}\!\left(\rho\xi L(S,t)\,v S\,p\right) + \frac{1}{2}\frac{\partial^2}{\partial v^2}\!\left(\xi^2 v\,p\right).$$
+
+**Move 3: Break the circularity by marching slice-by-slice ($t_0 \to t_1 \to \cdots \to t_N$).** Notice that advancing $p$ across a tiny step from $t_k$ to $t_{k+1}$ uses the *already known* leverage slice $L(\cdot, t_k)$ at the start of the step. Once $p(t_{k+1}, S, v)$ arrives at $t_{k+1}$, we immediately integrate vertically over $v$ at each spot node $S = K$ to update $L(K, t_{k+1})$ via Move 1 and (76c)—turning a global fixed-point problem into a sequential **forward induction**!
+
+**Guyon–Henry-Labordère Particle Monte Carlo & "Pascal SLV" [R22]:**
+* **Particle approximation:** Instead of solving the 2D Fokker–Planck PDE on a finite-difference grid, evolve $M$ correlated Monte Carlo particles $(S_t^{(m)}, V_t^{(m)})$ forward from $t_k$ to $t_{k+1}$ using $L(\cdot, t_k)$. Replace the vertical integral $\frac{\int \sigma^2(v)p(t_{k+1}, K, v)\,dv}{\int p(t_{k+1}, K, v)\,dv}$ by non-parametric kernel regression across the particles landing near $S_{t_{k+1}}^{(m)} \approx K$:
+  $$\widehat{\mathbb{E}}\!\left[\sigma^2(V_{t_{k+1}}) \;\middle|\; S_{t_{k+1}} = K\right] = \frac{\sum_{m=1}^M \sigma^2\!\left(V_{t_{k+1}}^{(m)}\right)\,\delta_h\!\left(S_{t_{k+1}}^{(m)} - K\right)}{\sum_{m=1}^M \delta_h\!\left(S_{t_{k+1}}^{(m)} - K\right)},$$
+  where $\delta_h$ is a narrow smoothing kernel of bandwidth $h$ (clamping wing ratios where particle counts are sparse).
+* **The "Pascal SLV" label:** When this same forward-sweep / conditional-regression / leverage-update loop is implemented with the forward Fokker–Planck equation (e.g., solved on the joint $(S, V)$ grid via ADI finite differences coupled with non-parametric binning or kernel smoothing), desks often refer to it as a **Pascal SLV calibration scheme**. The name is a descriptive label for that family of forward-Kolmogorov plus conditional-expectation calibration loops rather than a single uniquely verified algorithm.
+* **Barrier pricing step:** Once $L(S, t)$ is locked in, continuously monitored barriers are priced either via a **2D absorbing ADI PDE** with $V(t, H, v) = 0$ across all $v$, or via **Brownian-bridge-corrected SLV Monte Carlo** using local step volatility $\sigma_{\mathrm{eff}, i} = L(S_{t_i}, t_i)\sigma(V_{t_i})$.
+
+---
+
+#### 3. Hand-Held Derivation B: How Murex Tremor Dials Between Local Vol and Stochastic Vol
+
+Pascal Tremoureux's **Tremor model** (developed at Murex and independently validated by Wystup, 2011) avoids non-parametric Dupire differentiation and Fokker–Planck PDE division altogether.
+
+**Move 1: Write the coupled Tremor SDEs.** Under the risk-neutral measure, spot $S_t$ and CIR variance $v_t$ follow:
+
+$$
+\begin{aligned}
+\frac{dS_t}{S_t} &= (r_t - q_t)\,dt + \sqrt{v_t}\,g(f_t)\,dW_t^{(1)}, \\
+dv_t &= \kappa(\theta - v_t)\,dt + \eta\xi\sqrt{v_t}\,dW_t^{(2)}, \qquad d\langle W^{(1)}, W^{(2)}\rangle_t = \rho\,dt,
+\end{aligned}
+$$
+
+where $f_t = \ln(S_t / F_{0,t})$ is log-moneyness relative to the forward $F_{0,t}$, $g(f) = \min(a + bf + cf^2, \mathrm{cap}_f)$ is a capped quadratic curve, and $\eta \in [0, 1]$ is the **mixing cursor**.
+
+**Move 2: Check the two extreme settings of the mixing cursor $\eta$.**
+* **Pure Local Volatility limit ($\eta = 0$):** Setting $\eta = 0$ kills the stochastic diffusion term $\eta\xi\sqrt{v_t}\,dW_t^{(2)}$ in $dv_t$. Variance $v_t$ becomes a purely deterministic curve $v(t) = v_0 e^{-\kappa t} + \theta(1 - e^{-\kappa t})$, and the spot volatility simplifies to a deterministic function $\sigma_{\mathrm{LV}}(S_t, t) = \sqrt{v(t)}\,g(f_t)$—pure parametric local volatility!
+* **Pure Stochastic Volatility limit ($\eta = 1$, $g(f) \equiv 1$):** Setting $\eta = 1$ restores full Heston stochastic variance with vol-of-vol $\xi$, and flattening $g(f) \equiv 1$ recovers classic Heston.
+* **Interior blend ($0 < \eta < 1$):** Raising $\eta$ shifts forward-smile dynamics and barrier knock-out probabilities smoothly toward stochastic volatility while Levenberg–Marquardt re-optimizes the six-parameter curve $(a, b, c, \dots)$ to stay anchored to liquid vanilla quotes without blowing up during market illiquidity.
+
+**Why Tremor differs from Dupire-over-OU:** Tremor is *not* an Ornstein–Uhlenbeck volatility process over a non-parametric Dupire surface. Rather, it pairs a **Heston/CIR square-root variance process** with a **parametric capped quadratic local-volatility function** $g(f)$ and the mixing cursor $\eta \in [0, 1]$. Its practical motivation is to capture short-dated tail risk and sudden spot–volatility shocks ("tremors" in instantaneous variance) alongside long-dated smile dynamics, so that both short-maturity wings and forward-starting barrier hit probabilities reflect realistic spot–vol feedback. *(In broader desk parlance, "Tremor-style" LSV is sometimes used loosely for regime- or shock-modulated volatility models layered on a continuous leverage surface; the Murex Tremor specification above is the concrete, parametrically calibrated member of that family.)*
+
+> **Model Attribution & Vendor-Implementation Disclaimer:** The **Tremor** stochastic local-volatility (SLV) model is a proprietary analytical framework developed by Pascal Tremoureux and the quantitative research team at Murex for the MX.3 platform, with independent academic validation published by Uwe Wystup (MathFinance, 2011). The mathematical parameterization summarized here (CIR variance with mixing cursor $\eta$ and capped quadratic local-volatility curve $g(f)$) is presented strictly for pedagogical comparison against non-parametric Dupire-SLV architectures. Exact payoff conventions, wing-extrapolation rules, term-structure interpolation, and numerical calibration routines inside commercial MX.3 releases remain proprietary to Murex and are **not** implemented in this book's companion Python library. For Murex's overview of its FX options and SLV modeling stack, see the [Murex FX Options Modeling Capacity Spotlight](https://www.murex.com/en/insights/article/murex-fx-options-product-spotlight-modeling-capacity) and Wystup's [Tremor Model Validation](https://www.scribd.com/document/67860817/Tremor-Model-Validation-by-Wystup).
+
+---
 
 ### Why LSV/SLV is Decisive for Barrier Greeks
 
-Under pure Dupire LV, spot moves slide along a static local-vol curve, often predicting the *wrong sign* for barrier Vanna ($\partial_{S_0 \sigma} V$) compared to market risk reversals. Under SLV (whether non-parametric Heston/OU-SLV or Murex Tremor), spot moves simultaneously trigger correlated volatility shocks ($\rho\,dW_t^{(2)}$) *and* traverse the local volatility component, aligning barrier Delta, Vanna, and Volga with traded exotic desks.
+Under pure Dupire LV, spot moves slide along a static local-vol curve—which paradoxically implies that when spot rises, future implied volatility *drops* along a downward-sloping skew, often predicting the **wrong sign** for barrier **Vanna** ($\partial^2 V / (\partial S_0\,\partial\sigma_0)$) compared to market risk reversals. Under SLV (whether non-parametric Heston/OU-SLV or Murex Tremor), spot moves simultaneously trigger correlated stochastic volatility shocks ($\rho\,dW_t^{(2)}$) *and* traverse the local-volatility component, aligning barrier **Delta**, **Vanna**, and **Volga** with traded exotic desks.
 
 **Implementation status note:** These LSV / Tremor / particle-calibration workflows are presented as **architectural and modeling guidance**; they are **not** implemented in the companion `advanced_pricers.py` module (which implements pure 2D lognormal SABR PDE and frozen-volatility MC only).
 
@@ -3351,6 +4638,30 @@ u\to0,\beta=1$ Black barrier limit. Until these tests pass, results are *illustr
 
 # 15. Asset classes and product conventions
 
+> **Following the Brownian rabbit | Chapter 15: Before the model, check what the contract really watches.**  
+> An FX barrier, commodity barrier, equity barrier and rate barrier can differ in quotation, currency, settlement, fixing calendars and monitored observable. Rebuild the payoff event and numeraire before borrowing a formula. **Try:** Appendix E contract-first examples. **Next:** Chapter 16 compares numerical routes to that correctly specified expectation.
+
+
+### Probability-to-method laboratory: Chapter 15
+
+**1. What are we counting?** The relevant path/terminal condition is $ \{\text{contractual payoff condition and monitored fixing event}\} $. Before calculating, decide which outcomes are mutually exclusive, and whether a touch at the boundary counts as a hit. Draw a probability pie under one specified measure; never combine percentages from different numeraires.
+
+**2. What would direct integration calculate?** The natural mathematical object is
+
+$$
+V_0=\mathbb E^{\mathbb Q}\!\left[D_T\,g(\text{settlement state})\mathbf1_E\right]
+$$
+
+Here the symbols inherit the chapter's model definitions. The expression is a **model-specific starting point**, not a universal closed form: it assumes the displayed density, conditional expectation or transition operator is actually available and is consistent with the contract.
+
+**3. In ordinary language.** The probability question comes before choosing a stochastic model: what exactly is watched, on which dates, and in which currency is money paid? A barrier on an FX quotation, commodity forward or swap rate is not interchangeable with a barrier on spot equity.
+
+**4. When can we do this analytically?** For constant-coefficient GBM, Gaussian densities and reflection may yield closed forms. Otherwise, the obstacle is usually a missing killed transition law, nonconstant coefficients, an additional state, a moving boundary, or stochastic discounting. We must say which obstacle applies before choosing Monte Carlo, QUAD, a PDE, Fourier inversion or a research approximation.
+
+**5. What must we test?** Audit payout currency, settlement, observation schedule, quotation direction, numeraire and any rebate timing. A correct GBM formula for the wrong monitored observable is still the wrong price.
+
+**6. Follow the rabbit.** Appendix K.7 model map and the contract-specific appendices.
+
 ### 🔍 Chapter Decoder: Jargon, Intuition & Mathematical Anatomy
 
 #### Before the Jargon: Why Does This Idea Exist?
@@ -3672,6 +4983,30 @@ Two shares each have a 70% probability of avoiding their individual barriers. If
 
 # 16. Numerical methods: trees, Monte Carlo, finite differences, quadrature, FFT and cubature
 
+> **Following the Brownian rabbit | Chapter 16: Different numerical languages, one financial question.**  
+> Start from the event and expectation. Quadrature integrates a density; Monte Carlo samples paths; trees discretize conditional states; finite differences solve the Feynman–Kac PDE; FFT accelerates a suitable convolution. Each method has different failure modes. **Try:** Appendix K.6–K.7 and Appendix I. **Next:** Chapter 17 checks whether the answer deserves trust.
+
+
+### Probability-to-method laboratory: Chapter 16
+
+**1. What are we counting?** The relevant path/terminal condition is $ \{\text{payoff-eligible paths}\} $. Before calculating, decide which outcomes are mutually exclusive, and whether a touch at the boundary counts as a hit. Draw a probability pie under one specified measure; never combine percentages from different numeraires.
+
+**2. What would direct integration calculate?** The natural mathematical object is
+
+$$
+V_0=\mathbb E^{\mathbb Q}[D_Tg\mathbf1_E]
+$$
+
+Here the symbols inherit the chapter's model definitions. The expression is a **model-specific starting point**, not a universal closed form: it assumes the displayed density, conditional expectation or transition operator is actually available and is consistent with the contract.
+
+**3. In ordinary language.** The same price can be approached by integration, random sampling, discrete conditional branches, an absorbing PDE or a transformed convolution. These are different computational languages for one well-specified discounted expectation, not competing definitions of the contract.
+
+**4. When can we do this analytically?** For constant-coefficient GBM, Gaussian densities and reflection may yield closed forms. Otherwise, the obstacle is usually a missing killed transition law, nonconstant coefficients, an additional state, a moving boundary, or stochastic discounting. We must say which obstacle applies before choosing Monte Carlo, QUAD, a PDE, Fourier inversion or a research approximation.
+
+**5. What must we test?** Compare methods under identical event definitions and model parameters. Distinguish sampling uncertainty, grid bias, transform truncation and a missing absorbing boundary.
+
+**6. Follow the rabbit.** Appendix K.7 cheat sheet and Appendix I Fourier identities.
+
 ### 🔍 Chapter Decoder: Jargon, Intuition & Mathematical Anatomy
 
 #### Before the Jargon: Why Does This Idea Exist?
@@ -3921,6 +5256,30 @@ $$V_0=\mathbb E^{\mathbb Q}\left[e^{-rT}(S_T-K)^+\mathbf 1_{\{\tau_H>T\}}+5e^{-r
 
 # 17. Validation: make the mathematics earn its keep
 
+> **Following the Brownian rabbit | Chapter 17: A plausible price is not proof.**  
+> Use event parity, limits, boundary conditions, convergence grids, independent methods and model reduction. Distinguish exact mathematical identities, numerical error and unverified research prototypes. **Try:** Appendix K.11 and Appendix J validation identities. **Next:** Chapter 18 provides the research trail.
+
+
+### Probability-to-method laboratory: Chapter 17
+
+**1. What are we counting?** The relevant path/terminal condition is $ \{E\}\cup\{E^c\} $. Before calculating, decide which outcomes are mutually exclusive, and whether a touch at the boundary counts as a hit. Draw a probability pie under one specified measure; never combine percentages from different numeraires.
+
+**2. What would direct integration calculate?** The natural mathematical object is
+
+$$
+V_{\rm in}+V_{\rm out}=V_{\rm vanilla}
+$$
+
+Here the symbols inherit the chapter's model definitions. The expression is a **model-specific starting point**, not a universal closed form: it assumes the displayed density, conditional expectation or transition operator is actually available and is consistent with the contract.
+
+**3. In ordinary language.** Validation is not a ceremonial last page. It is how the rabbit checks that a shiny answer is not a trap. In/out parity is an event partition, while independent quadrature versus analytic CDFs tests implementation.
+
+**4. When can we do this analytically?** For constant-coefficient GBM, Gaussian densities and reflection may yield closed forms. Otherwise, the obstacle is usually a missing killed transition law, nonconstant coefficients, an additional state, a moving boundary, or stochastic discounting. We must say which obstacle applies before choosing Monte Carlo, QUAD, a PDE, Fourier inversion or a research approximation.
+
+**5. What must we test?** Check remote-wall, zero-volatility and strike/barrier limits; log convergence rates and compare genuinely independent algorithms. Mark untested advanced methods as prototypes.
+
+**6. Follow the rabbit.** Appendix K.11 and Appendix J numerical identities.
+
 ### 🔍 Chapter Decoder: Jargon, Intuition & Mathematical Anatomy
 
 #### Before the Jargon: Why Does This Idea Exist?
@@ -4000,6 +5359,30 @@ A disciplined test plan includes:
 
 # 18. Bibliography and suggested route through the literature
 
+> **Following the Brownian rabbit | Chapter 18: How to read a white paper without losing the plot.**  
+> For each paper, identify the financial event, model assumptions, measure, transformed mathematical object, inversion or numerical method, and independent benchmark. A closed form may be exact for a model yet unsuitable for a different contract. **Try:** Appendix H reading programme. **Next:** Chapters 19–20 turn the HW1F and SABR discussions into research implementations.
+
+
+### Probability-to-method laboratory: Chapter 18
+
+**1. What are we counting?** The relevant path/terminal condition is $ \{\text{precisely specified payoff and path event}\} $. Before calculating, decide which outcomes are mutually exclusive, and whether a touch at the boundary counts as a hit. Draw a probability pie under one specified measure; never combine percentages from different numeraires.
+
+**2. What would direct integration calculate?** The natural mathematical object is
+
+$$
+V_0=\mathbb E^{\mathbb Q}[D_Tg\mathbf1_E]
+$$
+
+Here the symbols inherit the chapter's model definitions. The expression is a **model-specific starting point**, not a universal closed form: it assumes the displayed density, conditional expectation or transition operator is actually available and is consistent with the contract.
+
+**3. In ordinary language.** A white paper should be read as an answer to a question, not as a parade of unfamiliar symbols. Identify its contract, probability measure, boundary, transition object and validation benchmark before learning the author's preferred algebra.
+
+**4. When can we do this analytically?** For constant-coefficient GBM, Gaussian densities and reflection may yield closed forms. Otherwise, the obstacle is usually a missing killed transition law, nonconstant coefficients, an additional state, a moving boundary, or stochastic discounting. We must say which obstacle applies before choosing Monte Carlo, QUAD, a PDE, Fourier inversion or a research approximation.
+
+**5. What must we test?** Classify each claim as identity, theorem with hypotheses, approximation, or numerical experiment. Do not silently generalize a GBM theorem to a stochastic-volatility model.
+
+**6. Follow the rabbit.** Appendix H bibliography; Appendix K for the common probability template.
+
 ### 🔍 Chapter Decoder: Jargon, Intuition & Mathematical Anatomy
 
 #### Before the Jargon: Why Does This Idea Exist?
@@ -4066,6 +5449,30 @@ The bibliography is organized by mathematical purpose. Reflection and first pass
 A paper that prices vanilla options does **not** automatically justify a barrier formula under the same model. In particular, Hagan's SABR smile approximation is not a first-passage solution, and LR's vanilla convergence theorem does not prove second-order barrier convergence. These distinctions should accompany every citation in research or model validation documentation.
 
 # 19. Hull–White one-factor: from the derivation to an actual barrier pricer
+
+> **Following the Brownian rabbit | Chapter 19: The Hull–White implementation laboratory.**  
+> Retain the stochastic-discounted event as the anchor. Compare Gaussian conditional expectations, discounted killed kernels, absorbing PDE and Monte Carlo under the **same** rate or bond barrier. A Volterra first-hit prototype is not certified merely because its outputs are positive. **Try:** Appendix K.8.4. **Next:** Chapter 20 tests the corresponding two-state challenge in SABR.
+
+
+### Probability-to-method laboratory: Chapter 19
+
+**1. What are we counting?** The relevant path/terminal condition is $ \{\text{rate or bond observable avoids its barrier}\} $. Before calculating, decide which outcomes are mutually exclusive, and whether a touch at the boundary counts as a hit. Draw a probability pie under one specified measure; never combine percentages from different numeraires.
+
+**2. What would direct integration calculate?** The natural mathematical object is
+
+$$
+V_0=\mathbb E^{\mathbb Q}[D_Tg(Y_T)\mathbf1_{\{\tau>T\}}]
+$$
+
+Here the symbols inherit the chapter's model definitions. The expression is a **model-specific starting point**, not a universal closed form: it assumes the displayed density, conditional expectation or transition operator is actually available and is consistent with the contract.
+
+**3. In ordinary language.** This chapter turns the HW1F probability statement into a numerical research problem. Mean reversion, random discounting and time-dependent factor barriers must all be present in the same model-consistent kernel.
+
+**4. When can we do this analytically?** For constant-coefficient GBM, Gaussian densities and reflection may yield closed forms. Otherwise, the obstacle is usually a missing killed transition law, nonconstant coefficients, an additional state, a moving boundary, or stochastic discounting. We must say which obstacle applies before choosing Monte Carlo, QUAD, a PDE, Fourier inversion or a research approximation.
+
+**5. What must we test?** Verify discount-bond reproduction and no-barrier limits, then compare the absorbing PDE or integral equation against an independent simulation. A positive numerical price alone is not validation.
+
+**6. Follow the rabbit.** Appendix K.8.4; Chapters 12 and 17.
 
 ### 🔍 Chapter Decoder: Jargon, Intuition & Mathematical Anatomy
 
@@ -4234,6 +5641,30 @@ The PDE solves a discretized **absorbing** boundary problem and includes $-rV$ d
 
 # 20. SABR: a real two-dimensional absorbing PDE and a bridge-MC comparator
 
+> **Following the Brownian rabbit | Chapter 20: The SABR implementation laboratory.**  
+> Begin with the same ITM-and-survival probability event, then add the volatility state and correlation. Compare joint absorbing PDE, bridge-corrected simulation and limiting constant-vol/CEV cases. Label research results and unresolved convergence honestly. **Try:** Appendix K.8.2. **Next:** Chapter 21 explains what numerical comparisons can and cannot establish.
+
+
+### Probability-to-method laboratory: Chapter 20
+
+**1. What are we counting?** The relevant path/terminal condition is $ \{F_T>K,\tau_L>T\} $. Before calculating, decide which outcomes are mutually exclusive, and whether a touch at the boundary counts as a hit. Draw a probability pie under one specified measure; never combine percentages from different numeraires.
+
+**2. What would direct integration calculate?** The natural mathematical object is
+
+$$
+V_0=P(0,T)\iint g(F)p_{\rm alive}(T,F,\alpha)\,dF\,d\alpha
+$$
+
+Here the symbols inherit the chapter's model definitions. The expression is a **model-specific starting point**, not a universal closed form: it assumes the displayed density, conditional expectation or transition operator is actually available and is consistent with the contract.
+
+**3. In ordinary language.** This is the two-state version of the same journey. The SABR variance factor changes the probability of a crossing even for paths that end at the same forward price. A smile approximation does not replace the killed joint transition.
+
+**4. When can we do this analytically?** For constant-coefficient GBM, Gaussian densities and reflection may yield closed forms. Otherwise, the obstacle is usually a missing killed transition law, nonconstant coefficients, an additional state, a moving boundary, or stochastic discounting. We must say which obstacle applies before choosing Monte Carlo, QUAD, a PDE, Fourier inversion or a research approximation.
+
+**5. What must we test?** Preserve failed convergence experiments and explain what they disprove. Test absorbing boundary flux, probability mass, zero-vol-of-vol reductions and independent bridge Monte Carlo.
+
+**6. Follow the rabbit.** Appendix K.8.2 and Chapter 21 interpretation.
+
 ### 🔍 Chapter Decoder: Jargon, Intuition & Mathematical Anatomy
 
 #### Before the Jargon: Why Does This Idea Exist?
@@ -4370,6 +5801,30 @@ Condition on the volatility driver $W_2$ and volatility path $\alpha_s$. The ind
 
 # 21. Benchmark interpretation and accuracy boundaries
 
+> **Following the Brownian rabbit | Chapter 21: Numerical evidence has boundaries.**  
+> Separate Monte Carlo confidence intervals, quadrature truncation, PDE mesh bias, model calibration uncertainty and wrong-contract errors. A method can agree with itself across grids and still converge to the wrong boundary problem. **Try:** Appendix K.11. **Next:** Chapter 22 develops quadrature as a full computational engine.
+
+
+### Probability-to-method laboratory: Chapter 21
+
+**1. What are we counting?** The relevant path/terminal condition is $ \{\text{same event under the same model and monitoring}\} $. Before calculating, decide which outcomes are mutually exclusive, and whether a touch at the boundary counts as a hit. Draw a probability pie under one specified measure; never combine percentages from different numeraires.
+
+**2. What would direct integration calculate?** The natural mathematical object is
+
+$$
+\text{error sources}:\quad \varepsilon_{\rm model},\ \varepsilon_{\rm discretization},\ \varepsilon_{\rm statistical}
+$$
+
+Here the symbols inherit the chapter's model definitions. The expression is a **model-specific starting point**, not a universal closed form: it assumes the displayed density, conditional expectation or transition operator is actually available and is consistent with the contract.
+
+**3. In ordinary language.** Agreement between two calculations is meaningful only if they solve the same contract and do not share the same hidden approximation. Model error, discretization error and Monte Carlo noise are different questions; the displayed categories are a diagnostic checklist, not an additive identity or a statement that errors are independent.
+
+**4. When can we do this analytically?** For constant-coefficient GBM, Gaussian densities and reflection may yield closed forms. Otherwise, the obstacle is usually a missing killed transition law, nonconstant coefficients, an additional state, a moving boundary, or stochastic discounting. We must say which obstacle applies before choosing Monte Carlo, QUAD, a PDE, Fourier inversion or a research approximation.
+
+**5. What must we test?** State error metrics and tolerances, identify shared numerical components and report unresolved benchmark conflicts rather than averaging them away.
+
+**6. Follow the rabbit.** Chapter 17 and Appendix K.11.
+
 ### 🔍 Chapter Decoder: Jargon, Intuition & Mathematical Anatomy
 
 #### Before the Jargon: Why Does This Idea Exist?
@@ -4441,6 +5896,66 @@ For deterministic schemes, measure $E(N)$ over increasing grids and estimate an 
 For stochastic-volatility models, compare **price and Greeks**, since a numerically stable price may coexist with noisy or biased barrier deltas and vegas. Record model parameters, random seed, hardware, compiler/library versions, grid dimensions and all artificial boundaries.
 
 # 22. Quadrature is not an afterthought: derive the integration machinery
+
+> **Following the Brownian rabbit | Chapter 22: Quadrature is more than calling an integrator.**  
+> The direct terminal integral is the beginner entry point. Andricopoulos QUAD propagates values backward between observation dates with transition kernels and carefully placed nodes. Continuous barriers require genuinely killed kernels or controlled intrastep survival treatment. **Try:** Appendix K.5–K.7. **Next:** Chapter 23 asks which integrals Fourier methods can accelerate.
+
+
+### Probability-to-method laboratory: Chapter 22
+
+**1. What are we counting?** The relevant path/terminal condition is $ \{\text{state remains alive through required observation times}\} $. Before calculating, decide which outcomes are mutually exclusive, and whether a touch at the boundary counts as a hit. Draw a probability pie under one specified measure; never combine percentages from different numeraires.
+
+**2. What would direct integration calculate?** The natural mathematical object is
+
+$$
+V_j(x)=e^{-r\Delta t}\int_D p_j(y\mid x)V_{j+1}(y)\,dy
+$$
+
+Here the symbols inherit the chapter's model definitions. The expression is a **model-specific starting point**, not a universal closed form: it assumes the displayed density, conditional expectation or transition operator is actually available and is consistent with the contract.
+
+**3. In ordinary language.** One-pass SciPy quadrature is the simplest demonstration. Andricopoulos QUAD goes further: integrate continuation values backward between observation dates, place nodes at discontinuities, and exploit accurate transition densities. The reader should see exactly why multiple dates demand repeated integration.
+
+**4. When can we do this analytically?** For constant-coefficient GBM, Gaussian densities and reflection may yield closed forms. Otherwise, the obstacle is usually a missing killed transition law, nonconstant coefficients, an additional state, a moving boundary, or stochastic discounting. We must say which obstacle applies before choosing Monte Carlo, QUAD, a PDE, Fourier inversion or a research approximation.
+
+**5. What must we test?** Distinguish unrestricted interfixing kernels from continuously killed kernels; test quadrature order, domain truncation, event-mask ordering and early-exercise max operations.
+
+**6. Follow the rabbit.** Appendix K.6, Appendix K.7 and Chapter 11.
+
+### Worked numerical caution: why QUAD must respect the barrier and strike
+
+**The probability question comes first.** Consider a European call with two *discrete* barrier observations, at $t_1=T/2$ and $t_2=T$. The option pays only if the log-price is inside the corridor at **both fixing times**, and finishes above strike:
+
+$$
+E=\{\ell<X_{T/2}<h,\ \ell<X_T<h,\ X_T>k\},
+$$
+
+where $X_t=\log(S_t/S_0)$, $\ell=\log(L/S_0)$, $h=\log(H/S_0)$ and $k=\log(K/S_0)$. We are counting *fixing-time survival*, not continuous survival. The payoff is $(S_0e^{X_T}-K)^+\mathbf1_E$.
+
+Under constant-volatility GBM, with $\Delta=T/2$, $\mu=r-q-\sigma^2/2$ and unrestricted Gaussian interval kernel $p_\Delta(y\mid x)$, the two-step backward quadrature is
+
+$$
+\begin{aligned}
+V_1(x)={}&e^{-r\Delta}
+\int_{\max(k,\ell)}^h
+(S_0e^y-K)p_\Delta(y\mid x)\,dy,\\
+V_0={}&e^{-r\Delta}
+\int_\ell^h V_1(x)p_\Delta(x\mid0)\,dx.
+\end{aligned}
+$$
+
+**What is each part doing?** The inner integral calculates the expected *money* paid at expiry, given the price at the first fixing. Its lower bound excludes out-of-the-money and below-barrier destinations. The outer integral averages those continuation values over first-fixing prices that survive the corridor. The two discount factors account for the two half-year intervals. This is repeated conditional expectation, not an arbitrary mathematical trick.
+
+**A deliberately bad numerical experiment.** For $S_0=K=100$, $L=75$, $H=130$, $r=3\%$, $q=1\%$, $\sigma=20\%$ and $T=1$, a 48-node Gauss–Hermite rule applied naively across the unsplit fixing regions gave **5.1099508509**. Independent nested adaptive SciPy quadrature gave **4.6457042681**. The error was **+0.4642465828**, about **10% of the reference price**. A 64-node Gauss–Legendre calculation with its intervals aligned to the barrier and strike boundaries gave **4.6457042681**, agreeing to approximately $9\times10^{-16}$ in this test.
+
+![QUAD convergence: naive Gauss–Hermite versus boundary-aligned Gauss–Legendre](figures/appendix_k_quad_node_placement.png)
+
+*Figure K-QUAD-1. Absolute pricing error against the independent two-fixing GBM reference as the quadrature order increases. The naive method is not monotonic because its nodes ignore the strike and fixing barriers; the aligned method converges rapidly for this example. The graph was produced by the companion Jupyter notebook. This is not evidence of a defect in the manuscript’s original QUAD engine.*
+
+**Why did the first method fail?** A high-order rule works best on a sufficiently smooth integrand. The barrier indicators introduce jumps, and the payoff introduces a kink at strike. If quadrature nodes straddle these points without splitting the integration domain, adding clever weights does not restore the missing geometry. In this example, explicitly placing the integration intervals at the contractual boundaries fixed the observed error.
+
+**What this does *not* prove:** The failing rule was a deliberately naive *separate benchmark*, **not an identified defect in the manuscript's existing QUAD code**. The corrected rule is a two-fixing GBM demonstration, not a complete implementation or universal convergence guarantee for the Andricopoulos–Widdicks–Duck–Newton QUAD framework. A continuously monitored contract needs a genuinely killed interfixing kernel or validated bridge treatment, not the unrestricted kernel used above.
+
+**Try it:** Run `validation_batch6.py` from the companion QA package and compare `gauss_hermite_48`, `discontinuity_aware_reference` and `kink_aware_Gauss_Legendre_64` in `Barrier_Validation_Batch6_Results.json`. Vary the strike, corridor width and number of nodes. Ask whether the error shrinks monotonically, and why that alone would not prove the correct monitoring convention.
 
 ### 🔍 Chapter Decoder: Jargon, Intuition & Mathematical Anatomy
 
@@ -4850,7 +6365,284 @@ $$V_n(x_i)\approx e^{-r\Delta t}\sum_j Q_{ij}V_{n+1}(y_j).$$
 
 
 
+### 22.8. Bermudan to American: backward QUAD and critical exercise points
+
+*The rabbit has learned how to survive the wall. Now it gets to choose when to leave the maze.* A surviving Bermudan holder may exercise on selected dates. A European barrier option only asks what happens at expiry; a Bermudan barrier option asks, at each permitted date, whether today's exercise money is worth more than the probability-weighted opportunity to wait.
+
+Let $D=(H,\infty)$ be the live spot domain of a continuously monitored down-and-out put, $g(s)=(K-s)^+$, and $p_D(t_i,s;t_{i+1},y)$ its **killed** transition density. Under constant deterministic $r$:
+
+$$
+\begin{aligned}
+C_i(s)={}&e^{-r\Delta_i}\int_H^\infty
+p_D(t_i,s;t_{i+1},y)V_{i+1}(y)\,dy,\\
+V_i(s)={}&\max\{g(s),C_i(s)\},\qquad s>H.
+\end{aligned}
+$$
+
+**What does every term mean?** $C_i$ is the value of waiting; $V_{i+1}$ already includes tomorrow's best exercise decisions; $p_D$ counts only paths that survive the wall between dates; $e^{-r\Delta_i}$ converts future money to today's value. The maximum compares *exercise now* with *continue*. At the knocked-out wall the value is zero for the stated zero-rebate contract. If a rebate is paid at touch, it requires its own first-hit cashflow term.
+
+**The critical price** is a crossing $s_i^*$ satisfying $g(s_i^*)=C_i(s_i^*)$. Define $F_i(s)=g(s)-C_i(s)$; $F_i>0$ means exercise, $F_i<0$ means wait. Scan for sign changes and solve each bracketed crossing with Brent's method. A single critical price is not guaranteed for arbitrary barriers or exotic payoffs; the continuation region can be disconnected. The numerical exercise decision should be applied **after** the killed-kernel propagation and only on contractually eligible dates.
+
+#### Giving Longstaff–Schwartz its flowers, then replacing its regression
+
+Longstaff and Schwartz's 2001 least-squares Monte Carlo (LSMC) paper is a major contribution to computational finance. It estimates the otherwise difficult conditional continuation value from simulated paths by regressing discounted future cashflows on functions of the current state. This makes high-dimensional, path-dependent optimal stopping approachable when a tractable transition kernel or state-space grid is unavailable. **We are not claiming that LSMC is wrong or obsolete.** We replace *the regression step*, not the underlying optimal-stopping principle: when a trustworthy killed transition density is available in one or a few dimensions, compute the conditional expectation $C_i(s)$ directly by deterministic quadrature at chosen state nodes, compare it with $g(s)$, and locate exercise boundaries with root finding. This removes regression-basis selection and Monte Carlo sampling noise from the continuation estimate, and can be considerably more accurate and reproducible **for sufficiently smooth, low-dimensional problems with accurate kernels and boundary-aligned quadrature**. It is **not universally more accurate**: quadrature still suffers from kernel error, interpolation, truncation and the curse of dimensionality, while LSMC remains valuable for large state spaces, complicated path memory and models without usable transition densities. The fair comparison is equal contract, equal computational budget, independent reference and convergence/error reporting, not an unsupported blanket speed or accuracy claim. [Longstaff & Schwartz (2001); Andricopoulos et al. (2003)]
+
+**Primary sources:** Longstaff, F. A. and Schwartz, E. S. (2001), *Valuing American Options by Simulation: A Simple Least-Squares Approach*, *Review of Financial Studies*, 14(1), 113–147, [open manuscript](https://escholarship.org/uc/item/43n1k4jb). Andricopoulos, A. D., Widdicks, M., Duck, P. W. and Newton, D. P. (2003), *Universal option valuation using quadrature methods*, *Journal of Financial Economics*, 67(3), 447–471, [DOI](https://doi.org/10.1016/S0304-405X(02)00257-X).
+
+#### Tested example and its limits
+
+A standalone SciPy implementation prices a continuously monitored down-and-out **Bermudan put** with $S_0=K=100$, $H=70$, $T=1$, $r=5\%$, $q=0$, $\sigma=20\%$. The exercise dates exclude time zero and include expiry. Exact GBM killed transitions propagate continuation value; Gauss–Legendre nodes split the integration at the strike. The European knock-out benchmark is **4.012834**, and a 1,200-step Cox–Ross–Rubinstein vanilla American put estimate is **6.089728**, an uncertified numerical comparator. With 4, 12 and 48 eligible exercise dates, the Bermudan values were **5.877385**, **6.041526** and **6.078125**, respectively. These are *illustrative numerical outputs*, not a proven American limit. At 12 dates, increasing nodes per strike-side interval from 40 to 120 changed the computed price from **6.041573** to **6.041485**: spatial convergence still needs tighter study. The exercise crossing at the first monthly date was approximately **84.25**, above the wall of 70.
+
+![Backward quadrature Bermudan exercise values and critical spots](figures/bermudan_barrier_backward_quad.png)
+
+*Figure 22-BQ. Left: more holder-exercise dates raise the value within the tested nested schedules; right: approximate exercise/continuation crossings from the 12-date backward solution. These are numerical outputs, not a guarantee of monotone spatial convergence or a proof of a unique critical boundary for every contract.*
+
+**From Bermudan to American.** Refine nested exercise-date sets while independently refining spatial quadrature and the killed transition. The Bermudan holder's value is nondecreasing as admissible exercise opportunities are added, *for the exact problem*; numerical errors can obscure this property. A rigorous American limit needs regularity assumptions and convergence of both time and state discretizations. Under stochastic rates use a discounted transition kernel or an appropriate numeraire, not a deterministic $e^{-r\Delta}$ shortcut.
+
+**Try it:** `bermudan_quad_lab.py` and the new notebook laboratory. The worked implementation uses interpolation for roots and has not yet been compared against a separately implemented absorbing finite-difference Bermudan solver. No LSMC implementation was benchmarked in this experiment, so no measured accuracy advantage over LSMC is claimed.
+
+### 22.9. BACE research laboratory: Richardson, fractional asymptotics and constrained extrapolation
+
+**The question:** Having computed Bermudan values for a sequence of exercise grids, can we estimate the continuously exercisable American value without solving hundreds of dates? Here the *price* is calculated by backward killed-kernel quadrature first; any subsequent least-squares fitting estimates a convergence trend, **not** the conditional continuation function. That is fundamentally different from Longstaff–Schwartz.
+
+Let $M$ denote the number of equally spaced eligible exercise dates and $h=T/M$ their spacing. For nested schedules the exact Bermudan prices satisfy $V_M\le V_{2M}\le V_A$, while the down-and-out American put cannot exceed the otherwise identical vanilla American put. These are financial constraints, not an assumed extrapolation law.
+
+#### Four competing approximations
+
+1. **Richardson with a hypothesized order $p$:** assume $V_M=V_A-cM^{-p}+\cdots$. Then
+
+$$
+\widehat V_A^{(p)}=
+\frac{2^pV_{2M}-V_M}{2^p-1}.
+$$
+
+This cancels a leading error term *only if* the assumed exponent and expansion are valid. We test $p=1$ and $p=1/2$, rather than silently treating first-order convergence as a theorem.
+
+2. **Taylor-like or fractional-power expansion:** fit $V(h)=V_A-a h-bh^{3/2}+\cdots$. This is a model for the discretization error, **not** an ordinary Taylor theorem at $h=0$ unless the required smoothness is established. Fractional powers are motivated by boundary-layer/optimal-stopping research, but their exact exponents are contract-dependent.
+
+3. **BACE, price-only pilot:** fit $V_M=V_A-cM^{-p}$ by constrained nonlinear least squares with $c\ge0$, $p>0$, and a feasible interval for $V_A$. The lower bound is the **largest training Bermudan price**, never a withheld test value; the upper bound is an independently computed numerical vanilla American price, with its own error. This is a preliminary BACE *component*, not yet the boundary-aware joint method.
+
+4. **Proposed boundary-aware extension (not yet implemented):** simultaneously fit exercise-boundary curves $s_M^*(t)$ at common physical times, using smooth-pasting or value-matching residuals where justified, and adapt quadrature intervals to the estimated exercise boundary. Validate boundary error separately from price error and avoid fitting a boundary at a time absent from a particular exercise grid.
+
+#### First held-out comparison: a useful failure
+
+Using the earlier down-and-out Bermudan put, fit only the 4-, 8-, 12- and 24-date prices, then predict the withheld 48-date value, **6.0781254140**. The results were:
+
+| Method | Estimated American limit | Predicted 48-date price | Prediction minus actual |
+|---|---:|---:|---:|
+| Richardson, $p=1$ | 6.09088122 | 6.07854249 | +0.00041708 |
+| Richardson, $p=1/2$ | 6.12578041 | 6.08365336 | +0.00552795 |
+| Constrained BACE power pilot | 6.07782007 | 6.07381309 | -0.00431232 |
+| Fractional $h,h^{3/2}$ fit | 6.07657556 | 6.07350927 | -0.00461614 |
+
+**What did we learn?** The constrained BACE pilot did **not** win this held-out test. It estimated the 48-date price too low, while first-order Richardson predicted it more closely but extrapolated to a limit above the numerical vanilla American upper benchmark. The half-order Richardson extrapolation also violated that bound. This is precisely why the research must retain financial constraints, independent spatial refinement, and held-out tests. The preliminary price-only BACE fit cannot be called a superior or validated American pricer.
+
+![Exploratory Bermudan-to-American extrapolation comparison](figures/bace_pilot_extrapolation.png)
+
+*Figure 22-BACE-1. Backward-QUAD Bermudan prices, candidate convergence curves and the held-out 48-date observation. The extrapolated limits are hypotheses, not independently verified American barrier values.*
+
+**Why the literature matters.** Longstaff and Schwartz (2001) introduced regression of simulated continuation cashflows. Howison's matched-asymptotic analysis of Bermudan continuity corrections explains why exercise-grid effects have a boundary-layer structure. Herzberg (2005) studies cubature-based Bermudan-to-American extrapolation and warns that ordinary polynomial Richardson forms need not be valid. Chang, Chung and Stapleton (2007) develop repeated Richardson approaches. Nedaiasl, Bastani and Rafiee (2017) study product integration for early-exercise boundaries. BACE's *potential* contribution would be a combined killed-kernel, boundary-informed, financially constrained and out-of-sample-validated workflow, **not the invention of Bermudan extrapolation itself**.
+
+**Primary references:** Longstaff & Schwartz, *Review of Financial Studies* 14(1), 113–147 (2001); Howison, *A matched asymptotic expansions approach to continuity corrections for discretely sampled options, Part 2: Bermudan options* (2005 manuscript); Herzberg, [*Multidimensional Bermudan option pricing via cubature and how to extrapolate to price American options*](https://arxiv.org/abs/math/0501261); Chang, Chung & Stapleton, *Journal of Futures Markets* 27(8), 791–817 (2007); Nedaiasl, Bastani & Rafiee, [*A Product Integration Method for the Approximation of the Early Exercise Boundary*](https://arxiv.org/abs/1710.00161).
+
+**Next research gates:** recompute $M=12,24,48,96,192$ on independently refined spatial grids; use a separately implemented absorbing American finite-difference benchmark; align and fit critical boundaries; compare runtime and error with Richardson, fractional expansions, QUAD alone and a fairly tuned LSMC comparator. Reject extrapolations that violate verified bounds. The current pilot does not complete those gates.
+
+### 22.10. Deriving an extrapolation model rather than blindly fitting one
+
+*The rabbit has learned that Richardson sometimes beats its shiny new BACE contraption. Good! A research idea should survive the embarrassment of a fair benchmark.*
+
+#### What is the small parameter?
+
+Let $h=T/M$ be the maximum interval between eligible exercise dates, $V(h)$ the **exact-space** Bermudan value, and $V_A$ the American value. The exercise-restriction loss is $E(h)=V_A-V(h)\ge0$ for nested grids. A power-law expansion is a **hypothesis requiring model-specific regularity**, not a Taylor series we may assume:
+
+$$\begin{aligned}
+E(h)={}&a_0h^p+a_1h^{p+\delta}\\
+&+o(h^{p+\delta}),\qquad p,\delta>0.
+\end{aligned}$$
+
+The exponent $p$ should be motivated by the **exercise-boundary geometry**, not selected simply because a nonlinear optimizer likes it. For a smooth free boundary $b(t)$ with value matching $V(t,b)=g(b)$ and smooth pasting $V_s(t,b)=g_s(b)$, Taylor expansion in the *spot displacement* $\epsilon$ gives
+
+$$\begin{aligned}
+(V-g)(t,b+\epsilon)
+={}&\underbrace{(V-g)(t,b)}_{0}\\
+&+\underbrace{(V_s-g_s)(t,b)}_{0}\epsilon\\
+&+\tfrac12(V_{ss}-g_{ss})(t,b)\epsilon^2\\
+&+O(\epsilon^3).
+\end{aligned}$$
+
+**Everyday meaning:** at a smooth optimal boundary the exercise and continuation curves touch, rather than crossing with different slopes. A small boundary-position error can therefore have a *second-order local value effect*. But this **does not prove** $p=2q$ for the whole option price: probability mass near the boundary, maturity layers, barriers, discounting and nonsmooth exercise regions all matter. Smooth pasting may fail at irregular boundaries.
+
+#### A principled Richardson family
+
+If $V(h)=V_A-ah^p+O(h^{p+\delta})$, then for refinement factor $c>1$:
+
+$$\begin{aligned}
+R_p(h;c)
+&=\frac{c^pV(h/c)-V(h)}{c^p-1}\\
+&=V_A+O(h^{p+\delta}).
+\end{aligned}$$
+
+The cancellation follows by substitution: the $ah^p$ terms cancel exactly. This is a **derivation**, not a fit. But an incorrect $p$ leaves a leading-order bias. We should test candidate exponents suggested by asymptotic theory, not assume one universally.
+
+#### Estimate an exponent only when the data resolve it
+
+For three *nested* exercise meshes $h,h/c,h/c^2$, suppose the leading term dominates and spatial errors are negligible. Then
+
+$$\begin{aligned}
+\frac{V(h/c^2)-V(h/c)}{V(h/c)-V(h)}
+&\approx c^{-p},\\
+\widehat p&=-\frac{\log\!\left(\frac{V(h/c^2)-V(h/c)}{V(h/c)-V(h)}\right)}{\log c}.
+\end{aligned}$$
+
+This estimate is undefined or unstable when increments are nonpositive, too small compared with spatial error, or dominated by more than one asymptotic term. Report **unresolved**, not a spurious exponent. Recompute the sequence on two independently refined spatial quadrature grids before interpreting $\widehat p$.
+
+#### General, model-aware BACE parameterization
+
+Let $\vartheta$ collect *contract and model parameters* such as strike, barrier, maturity, carry, volatility, monitoring convention, and state dimension. Define dimensionless coordinates when possible: $K/S_0$, $H/S_0$, $rT$, $qT$, $\sigma\sqrt T$. The proposed expansion is
+
+$$\begin{aligned}
+V(h;\vartheta)
+={}&V_A(\vartheta)\\
+&-a(\vartheta)h^{p(\vartheta)}\\
+&-b(\vartheta)h^{p(\vartheta)+\delta(\vartheta)}\\
+&+\varepsilon_{\mathrm{space}}(h;\vartheta).
+\end{aligned}$$
+
+Here $a,b,p,\delta$ are **unknown functions**, not universal constants. Their signs and powers must be justified by the specific asymptotic regime. An optional boundary model $b_h(t;\vartheta)=b_A(t;\vartheta)+c(t;\vartheta)h^{q(\vartheta)}+\cdots$ should only be fitted at common physical times, and should be coupled through independently checked value-matching/smooth-pasting residuals. If the data do not identify all parameters, **reduce the model** rather than fit more coefficients than the sequence supports.
+
+**Algorithmic safeguards:** (1) use training meshes only to set constraints; (2) withhold a finer mesh for genuine prediction; (3) compare against $p=1$, $p=1/2$ and theory-motivated Richardson baselines; (4) reject extrapolated limits below the finest computed Bermudan price or above a properly error-bounded vanilla American comparator; (5) distinguish a numerical upper estimate from a rigorous mathematical bound; (6) record spatial, exercise-grid and extrapolation errors separately; (7) benchmark the *actual* American barrier price using an independent absorbing PDE before claiming accuracy.
+
+**What our pilot says:** with training dates $M=4,8,12,24$ and withheld $M=48$, first-order Richardson predicted the withheld price more accurately than the constrained price-only BACE fit. The Richardson *limit* exceeded the finite-tree vanilla American estimate, however. That is a warning about the assumed asymptotic order and benchmark error, not proof that Richardson is wrong. **Richardson remains our primary reference method; BACE is an unvalidated research proposal.**
+
+**Research provenance:** Richardson extrapolation is classical; Longstaff–Schwartz continuation regression, Bermudan continuity corrections, and early-exercise-boundary asymptotics predate BACE. Any novel claim must be confined to a genuinely demonstrated, literature-checked boundary-informed constrained procedure, not the existence of extrapolation itself.
+
+
+### 22.11. Rechecking the American comparator: Leisen–Reimer, CRR parity, BAW and Ju–Zhong
+
+**Contract and model:** The comparison below is for a *vanilla American put*, $S_0=K=100$, $r=5\%$, $q=0$, $\sigma=20\%$, $T=1$, all under the same GBM model. This is a model-consistent comparison of numerical approximations, **not a price for the American down-and-out put**.
+
+**The mathematical bound is contractual, not a tree output.** For matching exercise rights and zero knock-out rebate, $V_A^{DO}\le V_A^{vanilla}$ under the *same* model and numeraire. The earlier **6.089728** was a 1,200-step even-CRR *estimate*, not a certified upper enclosure. Do not use it as a hard cap in BACE; a converged or certified numerical interval is needed for a hard numerical constraint.
+
+#### Why CRR's odd subsequence falls from above
+
+For $u=e^{\sigma\sqrt{T/N}}$ and $d=u^{-1}$, the terminal lattice has $S_0u^jd^{N-j}$. At $S_0=K$, even $N$ places a terminal node exactly at the strike; odd $N$ straddles it. The payoff kink and discrete exercise boundary introduce parity and node-alignment errors. Our previous comparison sampled only odd $N$. There is no theorem requiring either CRR subsequence to be monotone or to approach from below.
+
+#### Leisen–Reimer derivation
+
+For odd $N$, let $d_1=[\ln(S_0/K)+(r-q+\sigma^2/2)T]/(\sigma\sqrt T)$ and $d_2=d_1-\sigma\sqrt T$. With Peizer–Pratt 2 inversion $h_N(z)=\frac12+\frac12\operatorname{sgn}(z)\sqrt{1-\exp[-z^2(N+1/6)/(N+1/3+0.1/(N+1))^2]}$, put $p=h_N(d_2)$, $p^*=h_N(d_1)$ and $A=e^{(r-q)T/N}$. The martingale identities $pu+(1-p)d=A$ and $pu=Ap^*$ give $u=Ap^*/p$ and $d=A(1-p^*)/(1-p)$. The American backward step remains $V_i=\max\{(K-S_i)^+,e^{-rT/N}[pV_{i+1}^u+(1-p)V_{i+1}^d]\}$. LR improves strike alignment and often smooths convergence; it does **not** magically make American valuation exact.
+
+| Odd N | LR American put | CRR odd N | CRR even N-1 |
+|---:|---:|---:|---:|
+| 51 | 6.08357243 | 6.11795467 | 6.07372799 |
+| 101 | 6.08722215 | 6.10456705 | 6.08235441 |
+| 201 | 6.08880574 | 6.09752111 | 6.08638275 |
+| 401 | 6.08962256 | 6.09398858 | 6.08840590 |
+| 801 | 6.09001015 | 6.09219614 | 6.08940162 |
+| 1201 | 6.09013365 | 6.09159142 | 6.08972774 |
+
+#### Two analytical early-exercise-premium approximations
+
+**Barone–Adesi–Whaley (BAW, 1987).** Write $V_A=V_E+P$, $h=1-e^{-rT}$, $M=2r/\sigma^2$, $N=2(r-q)/\sigma^2$. Neglecting the time derivative of the transformed premium yields an Euler-type ODE with power solution $P(S)=A(S/S^*)^{\lambda_-}$, where $\lambda_-=[-(N-1)-\sqrt{(N-1)^2+4M/h}]/2$ for puts. Value matching fixes $A=(K-S^*)-V_E(S^*)$; smooth pasting determines $S^*$ from $-1=\Delta_E(S^*)+\lambda_- A/S^*$. The neglected time term is a *model approximation*, not numerical roundoff.
+
+**Ju and Zhong (1999).** Their paper explicitly improves upon BAW by retaining a correction to the early-exercise premium: $V_A\approx V_E+hA(h)(S/S^*)^{\lambda(h)}/[1-b\log^2(S/S^*)-c\log(S/S^*)]$ in the continuation region, with $b,c$ obtained from the transformed premium equation and boundary conditions. This is **Ju–Zhong 1999**, not Ju's distinct 1998 multipiece-exponential boundary paper. The supplied `American_Ju2.py` is preserved and executed as provided; its explicit denominator clipping and approximated smooth-pasting boundary require separate formula-by-formula review against the attached paper before calling it a faithful implementation.
+
+For this one vanilla put, standalone numerical results were: **BAW 6.09761538** (critical spot **81.69543**); **user-supplied Ju implementation 6.06974827**; **LR 1,201 steps 6.09013365**. These are *different approximations*. The Ju result is notably below LR and should be treated as a **validation warning**, not evidence that the original Ju–Zhong method is inaccurate. BAW and Ju are vanilla early-exercise methods and **cannot be directly substituted for a continuously monitored barrier pricer** without adding the killed boundary and rederiving the free-boundary problem.
+
+#### BACE versus Richardson: unchanged ranking, corrected interpretation
+
+| Method (trained at 4,8,12,24 dates; 48 withheld) | Fitted limit | Held-out 48-date error |
+|---|---:|---:|
+| Richardson $p=1$ | 6.090881 | +0.000417 |
+| Richardson $p=1/2$ | 6.125780 | +0.005528 |
+| Price-only constrained BACE pilot | 6.077820 | -0.004312 |
+| Fractional Taylor-like fit | 6.076576 | -0.004616 |
+
+**Winner for held-out prediction: first-order Richardson.** The price-only BACE fit did not win. However, **none of these fitted limits has been independently validated as the true American down-and-out price**. A comparison against vanilla LR, BAW or Ju values tests only structural plausibility, not American barrier pricing accuracy. Replacing the CRR numerical comparator does **not** retroactively change the held-out predictions. A genuine rerun of BACE with an independently error-bounded LR/PDE comparator and refined spatial grids is still outstanding.
+
+**Sources:** Leisen and Reimer (1996), *Applied Mathematical Finance* 3(4), 319–346, DOI 10.1080/13504869600000015; Barone-Adesi and Whaley (1987), *Journal of Finance* 42, 301–320; Ju and Zhong (1999), *An Approximate Formula for Pricing American Options*, *Journal of Derivatives* (user-supplied PDF), equations (2), (8)–(17). This is a comparative research demonstration, not a validated production model.
+
+### 22.12. Ju–Zhong 1999: source-level audit, paper exhibits and honest computational costs
+
+**Audit of the supplied `American_Ju2.py` against Ju and Zhong's original 1999 paper, not Ju's separate 1998 early-exercise-boundary work.** The paper's equations (2)–(17) build an early-exercise premium $V_A-V_E=h(g_1+g_2)$, with $h=1-e^{-rT}$, $g_1=A(h)(S/S^*)^{\lambda(h)}$ and correction $g_2=\eta g_1$. The correction assumes $\partial_h\eta\approx0$ and treats $1+\eta$ as locally constant. Thus the method is an analytical **approximation**, not an exact solution of the American free-boundary PDE.
+
+The paper's equation (11) is
+
+$$V_A(S)\approx V_E(S)+\frac{hA(h)(S/S^*)^{\lambda(h)}}{1-b\log^2(S/S^*)-c\log(S/S^*)}$$
+
+in the continuation region, with immediate intrinsic exercise otherwise. The supplied implementation computes the paper's $\lambda$, its derivative, $b$, $c$, and $\partial_h V_E$ in the stated form, and solves the paper's **approximate** critical boundary equation (16), which intentionally neglects the $c$ contribution to smooth pasting. Therefore that boundary approximation is **not itself a coding mistake**. Equation (17) for $c$ is also represented in the supplied implementation.
+
+**Confirmed implementation deviation:** the supplied script clips the denominator of equation (11) to $[0.8,1.2]$. The paper does **not** prescribe this clipping. It changes the calculated premium outside that range and can hide a singular or unreliable approximation. The companion `American_Ju2_paper_aligned.py` removes this clipping and raises an explicit error for a nonpositive denominator instead. This is a deliberately minimal, reversible change; the original source is also included unchanged. The final `max(intrinsic, European, continuation)` safeguard is another implementation-level envelope, not part of the paper's exact piecewise equation, and deserves a separate strict-fidelity mode in future work.
+
+**Independent paper-table regression:** For the four American puts below, the unclipped implementation reproduces Exhibit 3's *Mquad* column to its printed three-decimal precision (paper uses $S=40$, $r=0.0488$, $q=0$):
+
+| Strike | Volatility | Years | Paper Mquad | Unclipped implementation |
+|---:|---:|---:|---:|---:|
+| 40 | 20% | 0.3333 | 1.576 | 1.575524 |
+| 45 | 20% | 0.3333 | 5.084 | 5.084206 |
+| 40 | 30% | 0.5833 | 3.161 | 3.160492 |
+| 35 | 40% | 0.5833 | 2.150 | 2.150283 |
+
+**Important finding:** At the previously used $S=K=100$, $r=5\%$, $\sigma=20\%$, $T=1$, the original and unclipped Ju implementation both return **6.0697482694**. Consequently, the earlier disagreement with LR **cannot be blamed on denominator clipping in that case**. Four matching Exhibit 3 rows support fidelity on those examples, but do not prove the whole implementation, all maturities, dividend regimes, or hedging Greeks. Do not call the original Ju–Zhong paper defective based on this one comparison.
+
+#### Time saved is part of accuracy at a fixed computational budget
+
+Let $E_M=|V_M-V_{\mathrm{reference}}|$ and $t_M$ be measured wall-clock time for a Bermudan grid. Richardson with assumed order $p$ computes $R_p=(2^pV_{2M}-V_M)/(2^p-1)$. If $V_M$ is already available, the incremental work is essentially **one finer-grid pricing run plus negligible arithmetic**. It can save substantial time compared with a much finer direct solve **if** the asymptotic error law holds and spatial errors are controlled. The relevant comparison is **error versus total elapsed time**, including all grids needed for extrapolation, root solving, calibration and any held-out checks. It is not enough to compare extrapolated prices at equal $M$ or quote the analytical method's formula-evaluation speed alone.
+
+**Constraints:** Use exact payoff dominance $V_A^{DO}\le V_A^{vanilla}$ only for identical contracts/models. A finite LR, CRR, BAW or Ju price is a *numerical comparator*, not a mathematically certified cap. When no rigorous numerical enclosure is available, flag violations against a converged comparator with an error allowance rather than hard-clipping the extrapolated result. Do not force a monotone sequence through numerical noise. In the existing held-out experiment, first-order Richardson still beats price-only BACE; that ranking does not establish the true American barrier limit or a runtime advantage.
+
+**Paper source:** Ju, N. and Zhong, R. (1999), *An Approximate Formula for Pricing American Options*, *Journal of Derivatives*, especially equations (11), (13), (16), (17) and Exhibit 3. The user's original PDF and original Python are retained in the accompanying package. **Verification scope:** four paper-table checks, the denominator change, and formula-by-formula review of the core pricing path. Full cross-regime, Greeks, zero-rate and runtime benchmark suites remain outstanding.
+
+### 22.13. Richardson extrapolation: two prices, one cancelled error
+
+**The question:** Can we avoid pricing a Bermudan contract at hundreds of exercise dates if a predictable discretization error can be removed using two cheaper calculations? Richardson extrapolation is a classical numerical method, not a variant of Longstaff–Schwartz regression. It works on **prices already computed** by a deterministic pricer.
+
+Let $h=T/M$ be the exercise-date spacing. Suppose, **as an assumption to test**, that the computed Bermudan price has an expansion
+
+$$V(h)=V_A-a h^p+b h^{p+\delta}+o(h^{p+\delta}),\qquad p,\delta>0.$$
+
+Here $V_A$ is the American value under the same contract/model, $a$ is the leading finite-exercise correction, and $p$ is its convergence order. For a refinement factor $c>1$:
+
+$$V(h/c)=V_A-a h^p/c^p+b h^{p+\delta}/c^{p+\delta}+\cdots.$$
+
+Multiply this second equation by $c^p$, subtract the first, and divide by $c^p-1$. The leading $a h^p$ term cancels exactly:
+
+$$\boxed{R_p(h;c)=\frac{c^p V(h/c)-V(h)}{c^p-1}=V_A+O(h^{p+\delta}).}$$
+
+**In everyday language:** Two imperfect measurements have a predictable common error. Give the finer one the right weight and subtract the coarser one; the largest error disappears. The trick works only if the assumed error pattern is real.
+
+**Simplest case:** doubling the exercise dates ($c=2$) and assuming first-order error ($p=1$) gives $R_1=2V_{2M}-V_M$. Using the *rounded historical* 12- and 24-date down-and-out Bermudan put prices, $V_{12}=6.041526$ and $V_{24}=6.066204$, the estimated American limit is $R_1=6.090882$. The implied prediction for the 48-date Bermudan value is $V_{48}^{\mathrm{pred}}=R_1-(R_1-V_{24})/2=6.078543$. The previously calculated 48-date value was approximately $6.078125$, leaving a prediction error of about $+0.000418$. This is a **held-out Bermudan prediction**, not a verified American barrier-price error. Values differ slightly from the earlier report because these teaching inputs are rounded.
+
+**When does it fail?** If $p$ is wrong, the leading error is not cancelled; if spatial quadrature error is comparable to exercise-grid error, Richardson may amplify numerical noise; if exercise grids are not nested, monotonicity arguments are weaker; and near barriers or maturity, fractional powers or boundary layers may dominate. A Richardson estimate may also exceed a finite-tree vanilla comparator, which is not itself a rigorous upper bound.
+
+**How to use it responsibly:** compute $V_M,V_{2M}$ with controlled spatial error; test $p$ from theory or three nested grids; use $V_{4M}$ as a withheld prediction; compare total runtime (including both solves) against direct $V_{4M}$ and an independent American barrier benchmark; apply model-consistent payoff dominance and certified numerical bounds only when available. Richardson won our preliminary held-out test against price-only BACE, but its **time-to-accuracy advantage has not been measured**.
+
+**Try it:** The unified notebook's new Richardson laboratory reproduces the arithmetic, validates the cancellation algebra and prints the held-out prediction error. This classical method deserves pride of place alongside QUAD, BAW, Leisen–Reimer, and Ju–Zhong, with its assumptions visible rather than hidden.
+
 # 23. FFT and Fourier methods: what they really accelerate
+
+> **Following the Brownian rabbit | Chapter 23: Fourier methods do not manufacture missing path information.**  
+> Distinguish direct transition convolution FFT from Carr–Madan-style damped terminal-payoff transforms, COS expansions and Laplace/contour methods for absorbing problems. A vanilla characteristic function generally does not specify barrier survival. **Try:** Appendix I and Appendix K.7. **Next:** Chapter 24 expands the state from one rate to an entire term structure.
+
+
+### Probability-to-method laboratory: Chapter 23
+
+**1. What are we counting?** The relevant path/terminal condition is $ \{\text{terminal payoff or path-survival event, specified separately}\} $. Before calculating, decide which outcomes are mutually exclusive, and whether a touch at the boundary counts as a hit. Draw a probability pie under one specified measure; never combine percentages from different numeraires.
+
+**2. What would direct integration calculate?** The natural mathematical object is
+
+$$
+V(x)=\int g(y)p(y-x)\,dy
+$$
+
+Here the symbols inherit the chapter's model definitions. The expression is a **model-specific starting point**, not a universal closed form: it assumes the displayed density, conditional expectation or transition operator is actually available and is consistent with the contract.
+
+**3. In ordinary language.** FFT convolution speeds repeated translation-invariant integrations. Carr–Madan damping instead transforms a terminal-payoff pricing integral across strikes. A characteristic function of the terminal price generally does not tell us whether a barrier was touched; that needs a killed operator, first-passage transform or suitable factorization.
+
+**4. When can we do this analytically?** For constant-coefficient GBM, Gaussian densities and reflection may yield closed forms. Otherwise, the obstacle is usually a missing killed transition law, nonconstant coefficients, an additional state, a moving boundary, or stochastic discounting. We must say which obstacle applies before choosing Monte Carlo, QUAD, a PDE, Fourier inversion or a research approximation.
+
+**5. What must we test?** Specify damping, inversion contour, truncation, aliasing and boundary treatment. Test the vanilla limit before claiming continuous-barrier accuracy.
+
+**6. Follow the rabbit.** Appendix I; Chapter 22 for direct convolution quadrature.
 
 ### 🔍 Chapter Decoder: Jargon, Intuition & Mathematical Anatomy
 
@@ -5936,6 +7728,30 @@ For a **consecutive** Parisian clock, the age resets upon recovery, so its state
 
 # 24. LMM, RFR market models and factor reduction
 
+> **Following the Brownian rabbit | Chapter 24: The probability event survives a change of numeraire.**  
+> Under LMM/RFR dynamics, specify the forward measure, reset and payment dates, discounting convention and monitored rate. A barrier on a compounded rate may require accumulated fixings as additional state. **Try:** Appendix F and K.8.4–K.8.5. **Next:** Chapter 25 maps the larger HJM/Cheyette family.
+
+
+### Probability-to-method laboratory: Chapter 24
+
+**1. What are we counting?** The relevant path/terminal condition is $ \{\text{monitored forward, compounded rate or swap observable avoids wall}\} $. Before calculating, decide which outcomes are mutually exclusive, and whether a touch at the boundary counts as a hit. Draw a probability pie under one specified measure; never combine percentages from different numeraires.
+
+**2. What would direct integration calculate?** The natural mathematical object is
+
+$$
+V_0=\mathbb E^{\mathbb Q^N}[N_0N_T^{-1}g\mathbf1_E]
+$$
+
+Here the symbols inherit the chapter's model definitions. The expression is a **model-specific starting point**, not a universal closed form: it assumes the displayed density, conditional expectation or transition operator is actually available and is consistent with the contract.
+
+**3. In ordinary language.** In an interest-rate market model, choosing a numeraire changes the probability weights but not the contract. A barrier on a compounded overnight rate may remember previous fixings, so today's forward alone may not be a sufficient state.
+
+**4. When can we do this analytically?** For constant-coefficient GBM, Gaussian densities and reflection may yield closed forms. Otherwise, the obstacle is usually a missing killed transition law, nonconstant coefficients, an additional state, a moving boundary, or stochastic discounting. We must say which obstacle applies before choosing Monte Carlo, QUAD, a PDE, Fourier inversion or a research approximation.
+
+**5. What must we test?** Write the actual reset and payment dates, then verify the measure and drift. Augment state for path accumulation and check martingale identities under the chosen numeraire.
+
+**6. Follow the rabbit.** Appendix K.8.4–K.8.5 and the book's rate-model references.
+
 ### 🔍 Chapter Decoder: Jargon, Intuition & Mathematical Anatomy
 
 #### Before the Jargon: Why Does This Idea Exist?
@@ -6043,6 +7859,30 @@ For a vector of correlated forward shocks, write covariance $\Sigma=Q\Lambda Q^\
 **Reading the symbols:** $Q_m$ selects the most important directions of curve movement; $Z_m$ contains independent standard-normal shocks. One may integrate over one or two dominant factors by Gaussian quadrature and simulate the residual factors by QMC. This can reduce variance and computation, but a barrier on a nonlinear swap-rate function still needs correct continuous-monitoring treatment.
 
 # 25. Other interest-rate model families: a reasoned map
+
+> **Following the Brownian rabbit | Chapter 25: A barrier on a curve is a surface in factor space.**  
+> Under HJM/Cheyette/LGM, first map the contractual bond or swap-rate threshold into the model factors. The boundary can be curved and time-dependent; no universal reflection coefficient exists. Use a discounted or appropriately numeraire-transformed full-state killed expectation. **Try:** Appendix K.8.5. **Next:** Chapter 26 makes every numerical and mathematical claim answer to evidence.
+
+
+### Probability-to-method laboratory: Chapter 25
+
+**1. What are we counting?** The relevant path/terminal condition is $ \{\text{yield-curve-derived observable avoids its threshold}\} $. Before calculating, decide which outcomes are mutually exclusive, and whether a touch at the boundary counts as a hit. Draw a probability pie under one specified measure; never combine percentages from different numeraires.
+
+**2. What would direct integration calculate?** The natural mathematical object is
+
+$$
+V_0=\mathbb E^{\mathbb Q^N}[N_0N_T^{-1}g(Y_T)\mathbf1_{\{\tau>T\}}]
+$$
+
+Here the symbols inherit the chapter's model definitions. The expression is a **model-specific starting point**, not a universal closed form: it assumes the displayed density, conditional expectation or transition operator is actually available and is consistent with the contract.
+
+**3. In ordinary language.** Cheyette and generalized HJM move the rabbit into a whole yield curve. A fixed swap-rate barrier can become a curved surface in factor space, and the state may need integrated variance or accumulated discounting. No universal one-wall Gaussian mirror survives this change.
+
+**4. When can we do this analytically?** For constant-coefficient GBM, Gaussian densities and reflection may yield closed forms. Otherwise, the obstacle is usually a missing killed transition law, nonconstant coefficients, an additional state, a moving boundary, or stochastic discounting. We must say which obstacle applies before choosing Monte Carlo, QUAD, a PDE, Fourier inversion or a research approximation.
+
+**5. What must we test?** Check curve reconstruction, numeraire martingales, factor-to-observable mapping, boundary geometry and numerical state reduction. Keep calibration claims separate from pricing tests.
+
+**6. Follow the rabbit.** Appendix K.8.5; Chapters 12, 19 and 24.
 
 ### 🔍 Chapter Decoder: Jargon, Intuition & Mathematical Anatomy
 
@@ -6668,6 +8508,30 @@ In the stated Cheyette normalization, $x_t$ records the current short-rate displ
 
 # 26. Practical validation: compare the right quantities
 
+> **Following the Brownian rabbit | Chapter 26: The rabbit returns with a laboratory notebook.**  
+> A model is a claim about probabilities; a pricer is an implementation of an expectation; a benchmark tests both only within its assumptions. Re-run parity, remote-wall, zero-vol, calibration and convergence checks. Keep failed experiments visible, labelled and reproducible. **Try:** Appendix J, Appendix K.11 and the unified notebook. **Next:** return to the opening European call and explain what changed, and what did not.
+
+
+### Probability-to-method laboratory: Chapter 26
+
+**1. What are we counting?** The relevant path/terminal condition is $ \{\text{the exact contractual path event}\} $. Before calculating, decide which outcomes are mutually exclusive, and whether a touch at the boundary counts as a hit. Draw a probability pie under one specified measure; never combine percentages from different numeraires.
+
+**2. What would direct integration calculate?** The natural mathematical object is
+
+$$
+\text{price}=\mathbb E^{\text{correct measure}}[\text{discounted payoff}\times\mathbf1_E]
+$$
+
+Here the symbols inherit the chapter's model definitions. The expression is a **model-specific starting point**, not a universal closed form: it assumes the displayed density, conditional expectation or transition operator is actually available and is consistent with the contract.
+
+**3. In ordinary language.** We return to the simple raffle ticket: count the correct outcomes, weight by the correct money, and check the result. The mathematics has changed languages many times, but the contract-first question has never changed.
+
+**4. When can we do this analytically?** For constant-coefficient GBM, Gaussian densities and reflection may yield closed forms. Otherwise, the obstacle is usually a missing killed transition law, nonconstant coefficients, an additional state, a moving boundary, or stochastic discounting. We must say which obstacle applies before choosing Monte Carlo, QUAD, a PDE, Fourier inversion or a research approximation.
+
+**5. What must we test?** For each worked model, retain the source equation, parameter set, implementation, independent comparator, convergence record and limitation statement. A research prototype should remain visibly a prototype.
+
+**6. Follow the rabbit.** Appendices J and K; unified notebook and bibliography.
+
 ### 🔍 Chapter Decoder: Jargon, Intuition & Mathematical Anatomy
 
 #### Before the Jargon: Why Does This Idea Exist?
@@ -6758,7 +8622,13 @@ $$\boxed{\frac{\partial^2 V}{\partial \theta^2} \approx \frac{-V(\theta + 2h) + 
 
 For mixed cross-Greeks such as **Vanna** ($\partial_{S\sigma} V$), apply a 2D tensor central difference or differentiate grid-native $\Delta(S_0; \sigma \pm h_\sigma)$ with respect to $\sigma$:
 
-$$\frac{\partial^2 V}{\partial S_0 \partial \sigma} \approx \frac{-\Delta(S_0; \sigma + 2h_\sigma) + 8\Delta(S_0; \sigma + h_\sigma) - 8\Delta(S_0; \sigma - h_\sigma) + \Delta(S_0; \sigma - 2h_\sigma)}{12h_\sigma}. \tag{124c}$$
+$$\begin{aligned}
+\frac{\partial^2 V}{\partial S_0\,\partial\sigma}
+\approx\frac{1}{12h_\sigma}\Bigl[&-\Delta(S_0;\sigma+2h_\sigma)\\
+&+8\Delta(S_0;\sigma+h_\sigma)\\
+&-8\Delta(S_0;\sigma-h_\sigma)\\
+&+\Delta(S_0;\sigma-2h_\sigma)\Bigr].
+\end{aligned}. \tag{124c}$$
 
 **Bump-size selection rule:**
 * For machine-precision analytic or dense quadrature pricers ($\epsilon_{\text{mach}} \approx 10^{-16}$), balance truncation error $O(h^4)$ against roundoff $O(\epsilon_{\text{mach}}/h)$ via $h \approx \epsilon_{\text{mach}}^{1/5}\max(|{}\theta{}|, 1) \approx 10^{-3}$ to $10^{-4}$ (relative bump $0.05\%$–$0.1\%$).
@@ -6795,7 +8665,13 @@ Equation (26e) expresses $\text{Vanna}_{DO} = \frac{\partial^2 C_{DO}}{\partial 
 
 Start from Equation (26b) for $K \ge H$:
 
-$$\Delta_{DO} = \underbrace{e^{-qT}\Phi(d_1)}_{T_1} + \underbrace{\frac{2\lambda - 2}{S_0}\,w(S_0)\,C_{BS}(S_0^*, K)}_{T_2} + \underbrace{\left(\frac{H}{S_0}\right)^{2\lambda} e^{-qT}\Phi(\widetilde d_1)}_{T_3}, \tag{A.1}$$
+$$
+\begin{aligned}
+\Delta_{DO} ={}&\underbrace{e^{-qT}\Phi(d_1)}_{T_1}\\
+&+ \underbrace{\frac{2\lambda - 2}{S_0}\,w(S_0)\,C_{BS}(S_0^*, K)}_{T_2}\\
+&+ \underbrace{\left(\frac{H}{S_0}\right)^{2\lambda} e^{-qT}\Phi(\widetilde d_1)}_{T_3},
+\end{aligned}\tag{A.1}
+$$
 
 where $w(S_0) = (H/S_0)^{2\lambda - 2}$, $S_0^* = H^2/S_0$, $\frac{\partial \lambda}{\partial \sigma} = -\frac{2(r-q)}{\sigma^3}$, and $\frac{\partial w}{\partial \lambda} = 2\ln\!\left(\frac{H}{S_0}\right) w(S_0)$.
 
@@ -6805,7 +8681,13 @@ where $w(S_0) = (H/S_0)^{2\lambda - 2}$, $S_0^* = H^2/S_0$, $\frac{\partial \lam
 
 2. **Differentiating $T_2$ (Image-Weight Slope Term):**
    Apply the triple product rule to $\frac{2\lambda - 2}{S_0} \cdot w(S_0) \cdot C_{BS}(S_0^*, K)$:
-   $$\frac{\partial T_2}{\partial \sigma} = \frac{2}{S_0}\frac{\partial \lambda}{\partial \sigma}\,w(S_0)\,C_{BS}(S_0^*, K) + \frac{2\lambda - 2}{S_0}\frac{\partial w}{\partial \lambda}\frac{\partial \lambda}{\partial \sigma}\,C_{BS}(S_0^*, K) + \frac{2\lambda - 2}{S_0}\,w(S_0)\,\mathcal V_{BS}(S_0^*, K), \tag{A.3}$$
+   $$
+\begin{aligned}
+\frac{\partial T_2}{\partial \sigma} ={}&\frac{2}{S_0}\frac{\partial \lambda}{\partial \sigma}\,w(S_0)\,C_{BS}(S_0^*, K)\\
+&+ \frac{2\lambda - 2}{S_0}\frac{\partial w}{\partial \lambda}\frac{\partial \lambda}{\partial \sigma}\,C_{BS}(S_0^*, K)\\
+&+ \frac{2\lambda - 2}{S_0}\,w(S_0)\,\mathcal V_{BS}(S_0^*, K),
+\end{aligned}\tag{A.3}
+$$
    where $\mathcal V_{BS}(S_0^*, K) = \frac{\partial C_{BS}(S_0^*, K)}{\partial \sigma} = S_0^* e^{-qT}\phi(\widetilde d_1)\sqrt{T}$.
 
 3. **Differentiating $T_3$ (Reflected Spot Delta Term):**
@@ -6813,7 +8695,7 @@ where $w(S_0) = (H/S_0)^{2\lambda - 2}$, $S_0^* = H^2/S_0$, $\frac{\partial \lam
    $$\frac{\partial T_3}{\partial \sigma} = 2\ln\!\left(\frac{H}{S_0}\right)\frac{\partial \lambda}{\partial \sigma}\left(\frac{H}{S_0}\right)^{2\lambda} e^{-qT}\Phi(\widetilde d_1) + \left(\frac{H}{S_0}\right)^{2\lambda}\underbrace{e^{-qT}\phi(\widetilde d_1)\left(-\frac{\widetilde d_2}{\sigma}\right)}_{\text{Vanna}_{BS}(S_0^*, K)}. \tag{A.4}$$
 
 4. **Summing (A.2), (A.3), and (A.4):**
-   Grouping the $\frac{\partial \lambda}{\partial \sigma}$ terms together reproduces Equation (26e) identically. Any symbolic algebra engine (e.g., SymPy) or complex-step finite-difference test ($h = 10^{-20}$) can verify each term independently.
+   Grouping the $\frac{\partial \lambda}{\partial \sigma}$ terms together reproduces Equation (26e) identically. The companion central-difference regression tests the combined derivatives numerically. A complex-step test requires an implementation analytic in the perturbed variable and must avoid nonanalytic branches such as `max`, `abs`, or a barrier-status switch; it is **not** established merely by choosing $h=10^{-20}$. A separate symbolic derivation and limiting-case audit remain appropriate.
 
 ---
 
@@ -9291,3 +11173,532 @@ Design a payoff with **three cashflow rules**: (i) a capped call, (ii) a cash bo
 **Cross-references:** Appendix F for the broader mathematical toolbox, Appendix G for the glossary, Appendix H for guided reading, Appendix I for Laplace/contour methods, Chapters 3–9 for barrier survival, Chapter 13 for Dupire, Chapters 14 and 20 for SABR, Chapter 25 for rates, and Chapter 26 for numerical Greeks.
 
 > **Final lesson:** SymPy is a tireless algebra assistant, not a risk-neutral measure, a theorem prover for every assumption, or a substitute for independent pricing verification. We can use it to invent combinations, uncover identities and expose mistakes. The Brownian rabbit still insists that we check the wall.
+
+# Appendix K. The Probability Pie, the Brownian Mirror and the Quadrature Laboratory
+
+**For the curious 17-year-old, the hobbyist coder, and the quant who refuses to accept unexplained magic.**  
+*Companion to* **Through the Looking-Glass: A Barrier Options Field Guide**. This appendix is a proposed teaching module; it does not overwrite the existing master manuscript. All figures below are generated from the accompanying reproducible Python laboratory.
+
+## K.0. First, a promise
+
+We are going to price an option without first learning a famous option-pricing formula. We will count possible outcomes, decide which ones pay money, multiply the money by its probability, and add everything up. That is all an expected value is. Then we shall introduce a wall and discover why knowing where the price finishes is no longer enough.
+
+**Every section uses the same seven-step learning loop:** (1) a story, (2) the actual mutually exclusive path events, (3) a probability pie, (4) the pricing expectation, (5) one-measure numerical quadrature, (6) a two-measure analytical equivalent if justified, and (7) a validation/limitations box. If a step is unavailable under a model, say why rather than pretend.
+
+**Three things must never be confused:**
+
+1. **Probability mass:** nonnegative fractions of real paths that add to one. These belong in a pie chart.
+2. **Reflection image:** an algebraic density correction used to count real hit-and-return paths. It is **not** an additional population of real paths; never give it its own independent pie slice.
+3. **Option value:** probability weighted by *money paid*, not just a probability. A 1% group of very profitable outcomes can contribute more value than a 20% group of barely profitable outcomes. Show a separate **value-contribution chart** when making statements about money rather than path frequency.
+
+## K.1. Before barriers: an ordinary European call
+
+### The school-fair ticket
+
+Imagine paying for a ticket that awards the difference between a future share price and £100, but only if the share finishes above £100. If it finishes at £110 you receive £10; at £95 you receive nothing. The ticket does not ask whether the share temporarily rose or fell during the year.
+
+The **two pieces of the probability pie** are simply
+
+$$\mathbb Q(S_T>K)\quad\text{and}\quad\mathbb Q(S_T\le K),$$
+
+which add to one. These are *risk-neutral pricing probabilities*, not a survey of investors' personal forecasts. If you ask for the expected payoff, a winning outcome at £101 contributes £1 times its probability density; one at £130 contributes £30 times its density. Summing across all winning prices is integration.
+
+### From a school sum to a continuous sum
+
+For hypothetical outcomes $s_i$ with probabilities $p_i$,
+
+$$\text{expected payoff}=\sum_i \max(s_i-K,0)p_i.$$
+
+With a continuous terminal-price density $f_{S_T}(s)$, make the price intervals thinner and thinner:
+
+$$C_0=e^{-rT}\int_K^\infty(s-K)f_{S_T}^{\mathbb Q}(s)ds.$$
+
+This equation is valid far beyond Black–Scholes whenever the indicated risk-neutral terminal density exists and the discount rate is deterministic. **Quadrature** is a computer's careful approximation to the area under this payoff-times-density curve. `scipy.integrate.quad` does this directly.
+
+### Why take logarithms?
+
+A 10% gain and 10% loss are naturally multiplicative, whereas a normal bell curve is additive. Define $x=\log(s/S_0)$, so $s=S_0e^x$ and $ds=S_0e^x dx$. If $\phi_{\mathbb Q}(x)$ is already the **log-return density**, the Jacobian is already accounted for and we integrate
+
+$$\boxed{C_0=e^{-rT}\int_{\log(K/S_0)}^\infty(S_0e^x-K)\phi_{\mathbb Q}(x)dx.}$$
+
+**Decoder:** $C_0$ is today's call value; $S_0$ is today's share price; $K$ is strike; $T$ is time in years; $r$ is a continuously compounded annual rate; $x$ is a possible log-return; $\phi_{\mathbb Q}(x)dx$ is the probability of a tiny band of log-returns; $e^{-rT}$ turns future cash into present value.
+
+Under constant-volatility GBM, $X_T$ is normal with mean $(r-q-\sigma^2/2)T$ and standard deviation $\sigma\sqrt T$. Only **now** can we evaluate the integral using Gaussian CDFs. Write the payoff as $S_T\mathbf1_{S_T>K}-K\mathbf1_{S_T>K}$, and absorb $S_T$ into a new probability weighting:
+
+$$C_0=S_0e^{-qT}\mathbb Q^S(S_T>K)-Ke^{-rT}\mathbb Q(S_T>K).$$
+
+The first probability counts paths under stock-weighted odds; the second counts them under cash-weighted odds. They are not two mutually exclusive slices of the same pie. **Never add a $\mathbb Q^S$ percentage to a $\mathbb Q$ percentage.**
+
+## K.2. Now install a tripwire: down-and-out
+
+Suppose $S_0=100$, $K=100$ and the lower wall is $L=80$. A European call pays if the final share price exceeds 100. A *down-and-out* call adds one more rule: if the price touches 80 even once, the ticket is cancelled.
+
+Picture three genuine, mutually exclusive groups:
+
+1. **Wins and survives:** $\{S_T>100,\min_{0\le t\le T}S_t>80\}$.
+2. **Wins at expiry but hit the tripwire earlier:** $\{S_T>100,\min_{0\le t\le T}S_t\le80\}$.
+3. **Does not finish above strike:** $\{S_T\le100\}$.
+
+These three probabilities add to one under **one specified measure**. Group 2 is the interesting one: a terminal photograph at £110 cannot tell us whether the journey touched £80. Knock-out pays only group 1; knock-in pays only group 2; vanilla pays both. Thus parity is a fact about disjoint sets, not a lucky algebraic cancellation.
+
+![Down-barrier probability pie](figures/appendix_k_down_probability_pie.png)
+
+For the stated demonstration $r=3\%$, $q=1\%$, $\sigma=20\%$, $T=1$, the $\mathbb Q$ pie has **48.7174%** winning-and-surviving, **1.2826%** winning-but-hit, and **50.0000%** out-of-money. The small hit-and-recover slice is still financially meaningful, but its *value share* is not 1.2826% of the vanilla price. In fact, direct quadrature gives vanilla call **8.827321225**, down-and-out call **8.734722400**, and down-and-in call **0.092598826** (rounding shown).
+
+## K.3. Why a mirror counts hidden hits
+
+### Start with a fair, driftless random walk
+
+Take a Brownian walker at log-position zero and put a wall at log-position $b<0$. We want to count paths that touch $b$ and eventually finish at a point $x>b$. Stop each path at its **first** touch. Now reverse the sign of every subsequent Brownian increment. The mirrored journey finishes at $2b-x<b$. Because the increments after the first touch are symmetric, the original and reflected journeys have equal probability in the driftless model.
+
+This is the crucial *one-to-one pairing*: **hit and return above the wall** is paired with **a reflected endpoint below the wall**. The reflection is performed only **after the first touch**, not by mirroring the entire path from the start. The number 2 appears because reflecting a coordinate $x$ across the line $b$ means
+
+$$\text{distance to wall}=x-b,\quad\text{reflected coordinate}=b-(x-b)=2b-x.$$
+
+This is the *first* appearance of the two. It is ordinary school geometry.
+
+### Why log space, and what happens back in price space?
+
+With $x=\log(S_T/S_0)$ and $b=\log(B/S_0)$, the reflected endpoint is
+
+$$x^\star=2b-x=\log\!\left(\frac{B^2}{S_0S_T}\right).$$
+
+Converting back to a **price associated with that reflected log coordinate** gives
+
+$$\boxed{S_T^\star=S_0e^{x^\star}=\frac{B^2}{S_T}.}$$
+
+So £100 reflected across a £80 wall becomes £64; £125 reflected across a £100 wall becomes £80. This is a *geometric inversion* around the wall, not an ordinary arithmetic reflection $2B-S_T$. The reflected **endpoint** $B^2/S_T$ must not be confused with the *shifted Gaussian image density* $\phi(x-2b)$ used below; changing variables between these forms also changes the integration orientation and density weights.
+
+### Drift spoils equal weights, but not the mirror pairing
+
+Let $X_T=\mu T+\sigma W_T$. Remove the drift temporarily using a Girsanov change of probability measure. Under the driftless reference measure, the endpoint likelihood for restoring drift is
+
+$$L_\mu(x)=\exp\left(\frac{\mu x}{\sigma^2}-\frac{\mu^2T}{2\sigma^2}\right).$$
+
+To count paths hitting the wall and finishing at $x>b$, first reflect them to the endpoint $2b-x$. The driftless density at the reflected endpoint is $g_T(2b-x)=g_T(x-2b)$. Restore drift **for the original endpoint** $x$:
+
+$$p_{\rm hit}(x)=L_\mu(x)g_T(x-2b).$$
+
+Now rewrite the expression as a familiar Gaussian with drift and shifted argument. The identity
+
+$$L_\mu(x)g_T(x-2b)=e^{2\mu b/\sigma^2}\,\phi_\mu(x-2b)$$
+
+follows by expanding both Gaussian squares. In detail, compare exponents:
+
+$$\frac{\mu x}{\sigma^2}-\frac{\mu^2T}{2\sigma^2}-\frac{(x-2b)^2}{2\sigma^2T}$$
+
+with
+
+$$\frac{2\mu b}{\sigma^2}-\frac{(x-2b-\mu T)^2}{2\sigma^2T}.$$
+
+Expand the square on the right: the $-2\mu b/\sigma^2$ term inside the expanded square cancels the explicit $+2\mu b/\sigma^2$, leaving precisely the exponent on the left. Therefore
+
+$$\boxed{w(B)=e^{2\mu b/\sigma^2}=\left(\frac B{S_0}\right)^{2\mu/\sigma^2}.}$$
+
+**Where did the second two come from?** The first 2 is the geometry $2b-x$. The final exponent 2 is inherited when the Gaussian *square* is expanded: its cross-term is $-2(x)(2b)$ before division by $2\sigma^2T$. It is not a mysterious 'half of two reflections'. A **single reflection** and a **Gaussian square-completion** produce the exponent. The $1/2$ in the Gaussian variance denominator is what cancels the square's cross-term factor. Saying 'two reflections' would incorrectly suggest a double-barrier construction.
+
+Since $b=\log(B/S_0)$, $e^{2\mu b/\sigma^2}=(B/S_0)^{2\mu/\sigma^2}$. This is the precise bridge from **log geometry** to **spot-price power law**.
+
+**Under cash measure:** $\mu_{\mathbb Q}=r-q-\sigma^2/2$. **Under stock measure:** $\mu_{\mathbb Q^S}=\mu_{\mathbb Q}+\sigma^2$. Thus the reflection powers differ by 2. The multiplier can exceed one; it is **not itself a probability**.
+
+### From all destinations to the survivors
+
+For $x>b$ under a lower barrier,
+
+$$\underbrace{\phi_\mu(x)}_{\text{all paths ending at }x}=\underbrace{p_{\rm alive}(x)}_{\text{never touched}}+\underbrace{w(B)\phi_\mu(x-2b)}_{\text{touched and returned}}.$$
+
+Therefore
+
+$$\boxed{p_{\rm alive}(x)=\phi_\mu(x)-w(B)\phi_\mu(x-2b),\qquad x>b.}$$
+
+On the forbidden side $x\le b$, surviving density is zero and hitting density equals the entire free density. For an upper barrier reverse which side is alive. This piecewise rule is essential to correctly price knock-ins.
+
+![Down-barrier reflection densities](figures/appendix_k_down_reflection_density.png)
+
+**The probability-pie rule:** the picture of the free, image, and killed densities is an **accounting diagram**, not a three-slice pie. The valid pie uses the mutually exclusive *survive*, *hit*, and *OTM* events. The image term is the calculation of one part of the hit category, not an extra outcome.
+
+## K.4. Up barrier: the same mirror, a different terminal corridor
+
+Let the wall be $H=120>S_0=100$ and strike $K=100$. An up-and-out call can pay only if $K<S_T<H$ and the maximum price along the path stayed strictly below $H$. The up-and-in call pays if it finishes ITM **and** reached $H$ at least once.
+
+![Up-barrier probability pie](figures/appendix_k_up_probability_pie.png)
+
+The same demonstration gives **17.2160%** ITM-and-survived, **32.7840%** ITM-and-hit, and **50.0000%** OTM under $\mathbb Q$. The up-and-out call is **1.129693343**; up-and-in is **7.697627883**; their sum is the same vanilla call **8.827321225**.
+
+![Up-barrier reflection densities](figures/appendix_k_up_reflection_density.png)
+
+The upper-wall image subtraction uses the same $w(H)\phi_\mu(x-2h)$ but only for $x<h$. For a call with $K<H$,
+
+$$C_{UO}=e^{-rT}\int_{k}^{h}(S_0e^x-K)\left[\phi_{\mathbb Q}(x)-w_{\mathbb Q}(H)\phi_{\mathbb Q}(x-2h)\right]dx.$$
+
+The knocked-in density equals the weighted image on $k<x<h$ and the full free density on $x\ge h$. The reflected *ordinary-Gaussian* interval corresponding to $k<x<h$ is $k-2h<X_T<-h$. If you prefer inverted endpoints $H<S_T<H^2/K$, you must explicitly perform the corresponding change of variables and adjust the density; never attach the same unmodified Gaussian weight to an unrelated interval.
+
+## K.5. The quadrature lab: run it yourself
+
+**Install:** `python -m pip install numpy scipy matplotlib`. Run `python appendix_k_lab.py` in the same directory as this appendix. The script writes the four charts linked above and checks call/put in-out parity and the two-measure identity for both upper and lower barriers. It uses SciPy's adaptive `quad` and splits integration at the wall to avoid crossing a piecewise-density kink.
+
+**The benchmark:** $S_0=K=100$, $L=80$, $H=120$, $T=1$, $r=0.03$, $q=0.01$, $\sigma=0.20$. This is a *teaching example*, not market data. For the terminal payoff, integration under $\mathbb Q$ requires **one measure only**; the analytical alternative uses two measures. The script computes both independently.
+
+| Contract | Direct $\mathbb Q$ quadrature price | Check |
+|---|---:|---|
+| Vanilla call | 8.827321225 | KO + KI |
+| Down-and-out call | 8.734722400 | plus DI = vanilla |
+| Down-and-in call | 0.092598826 | complement |
+| Up-and-out call | 1.129693343 | plus UI = vanilla |
+| Up-and-in call | 7.697627883 | complement |
+| Vanilla put | 6.866891205 | KO + KI |
+| Down-and-out put | 1.821123963 | plus DI = vanilla |
+| Down-and-in put | 5.045767242 | complement |
+| Up-and-out put | 6.623063643 | plus UI = vanilla |
+| Up-and-in put | 0.243827562 | complement |
+
+**Test result:** the supplied script was executed and its four call/put upper/lower parity checks and four independent two-measure KO checks passed with absolute tolerance $2\times10^{-8}$. This is not a claim of universal model validation. The code integrates the Gaussian tails over a conservative finite window of approximately 12 standard deviations for numerical safety; the omitted tail is negligible for this example but should be controlled explicitly in production.
+
+### K.5.1 Full executable Python source
+
+The following is the complete source of the downloadable `appendix_k_lab.py`, reproduced here so the Markdown is self-contained for readers who copy the code into their own file.
+
+```python
+"""Appendix K: exact continuous-GBM probability geometry and SciPy quadrature.
+Run: python appendix_k_lab.py. Dependencies: numpy scipy matplotlib.
+"""
+import numpy as np
+from scipy.integrate import quad
+from scipy.stats import norm
+import matplotlib.pyplot as plt
+from pathlib import Path
+
+S0,K,L,H,T,r,q,sigma=100.,100.,80.,120.,1.,0.03,0.01,0.20
+MU=r-q-0.5*sigma**2
+ROOT=Path(__file__).resolve().parent
+
+def free(x,mu=MU):
+    return norm.pdf(x,loc=mu*T,scale=sigma*np.sqrt(T))
+
+def image(x,b,mu=MU):
+    return np.exp(2*mu*b/sigma**2)*norm.pdf(x-2*b,loc=mu*T,scale=sigma*np.sqrt(T))
+
+def alive(x,side,b,mu=MU):
+    if (side=='down' and x<=b) or (side=='up' and x>=b):return 0.
+    # stable positive killed density from exact Brownian bridge ratio
+    a=abs(b); d=abs(x-b)
+    return free(x,mu)*(-np.expm1(-2*a*d/(sigma*sigma*T)))
+
+def hit(x,side,b,mu=MU):
+    return free(x,mu)-alive(x,side,b,mu)
+
+def integrate(f,a,b):
+    if b<=a:return 0.
+    return quad(f,max(a,MU*T-12*sigma*np.sqrt(T)),min(b,(MU+sigma**2)*T+12*sigma*np.sqrt(T)),epsabs=2e-10,epsrel=2e-10,limit=300)[0]
+
+def event_mass(kind,side,b,lo=-np.inf,hi=np.inf):
+    fn=free if kind=='vanilla' else (lambda x:alive(x,side,b) if kind=='out' else hit(x,side,b))
+    # split at wall and strike to handle derivative kinks
+    pts=[lo]+[z for z in (b,np.log(K/S0)) if lo<z<hi]+[hi]
+    pts=sorted(set(pts))
+    return sum(integrate(fn,a,c) for a,c in zip(pts[:-1],pts[1:]))
+
+def price(kind,cp,side='down',B=L):
+    b=np.log(B/S0);k=np.log(K/S0)
+    fn=free if kind=='vanilla' else (lambda x:alive(x,side,b) if kind=='out' else hit(x,side,b))
+    if cp=='call':lo,hi=k,np.inf;pay=lambda x:S0*np.exp(x)-K
+    else:lo,hi=-np.inf,k;pay=lambda x:K-S0*np.exp(x)
+    pts=sorted(set([lo,hi]+[z for z in (b,) if lo<z<hi]))
+    return np.exp(-r*T)*sum(integrate(lambda x:pay(x)*fn(x),a,c) for a,c in zip(pts[:-1],pts[1:]))
+
+def two_measure_price(kind,cp,side='down',B=L):
+    b=np.log(B/S0);k=np.log(K/S0)
+    def prob(mu):
+        fn=lambda x: free(x,mu) if kind=='vanilla' else (alive(x,side,b,mu) if kind=='out' else hit(x,side,b,mu))
+        lo,hi=(k,np.inf) if cp=='call' else (-np.inf,k)
+        pts=sorted(set([lo,hi]+[z for z in (b,) if lo<z<hi]))
+        return sum(integrate(fn,a,c) for a,c in zip(pts[:-1],pts[1:]))
+    cash=prob(MU);asset=prob(MU+sigma**2)
+    return (S0*np.exp(-q*T)*asset-K*np.exp(-r*T)*cash if cp=='call' else K*np.exp(-r*T)*cash-S0*np.exp(-q*T)*asset)
+
+def pie_chart(side,B):
+    b=np.log(B/S0);k=np.log(K/S0)
+    # ITM call path event partitions: survive ITM, hit ITM, OTM (including hits)
+    surviving=event_mass('out',side,b,k,np.inf)
+    hitting=event_mass('in',side,b,k,np.inf)
+    otm=event_mass('vanilla',side,b,-np.inf,k)
+    vals=[surviving,hitting,otm]
+    assert abs(sum(vals)-1)<2e-9
+    fig,ax=plt.subplots(figsize=(8,5))
+    ax.pie(vals,labels=['ITM and survives','ITM and hits barrier','Out of the money'],autopct='%1.1f%%',startangle=90)
+    ax.set_title(f'{side.title()} wall at {B:g}: true Q path-event probabilities')
+    fig.tight_layout();fig.savefig(ROOT/f'appendix_k_{side}_probability_pie.png',dpi=160);plt.close(fig)
+    print(side,'probability pie',dict(zip(['alive_ITM','hit_ITM','OTM'],vals)))
+
+def decomposition_plot(side,B):
+    b=np.log(B/S0);xs=np.linspace(-0.65,0.65,900)
+    f=np.array([free(x) for x in xs]);im=np.array([image(x,b) for x in xs]);surv=np.array([alive(x,side,b) for x in xs]);h=np.array([hit(x,side,b) for x in xs])
+    fig,ax=plt.subplots(figsize=(9,5));ax.plot(xs,f,label='All terminal destinations (free density)')
+    ax.plot(xs,im,'--',label='Weighted mirror image (NOT a probability slice)')
+    ax.plot(xs,surv,label='Surviving density');ax.plot(xs,h,label='Hit density')
+    ax.axvline(b,color='black',linestyle=':',label='Barrier');ax.set_xlabel('Log return x = ln(ST/S0)');ax.set_ylabel('Density per log-return');ax.legend(fontsize=8)
+    fig.tight_layout();fig.savefig(ROOT/f'appendix_k_{side}_reflection_density.png',dpi=160);plt.close(fig)
+
+if __name__=='__main__':
+    for side,B in [('down',L),('up',H)]:
+        pie_chart(side,B);decomposition_plot(side,B)
+        for cp in ['call','put']:
+            vanilla=price('vanilla',cp,side,B);ko=price('out',cp,side,B);ki=price('in',cp,side,B)
+            split=two_measure_price('out',cp,side,B)
+            print(side,cp,'vanilla',round(vanilla,9),'out',round(ko,9),'in',round(ki,9),'two_measure_out',round(split,9))
+            assert abs(ko+ki-vanilla)<2e-8
+            assert abs(ko-split)<2e-8
+    print('PASS: all 4 in/out parity tests and two-measure checks')
+
+```
+
+## K.6. From one terminal integral to Andricopoulos' QUAD
+
+### K.6.1 What the QUAD method actually does
+
+One terminal integral is enough when the **correct continuously killed terminal density is already known**. But what if the contract checks a barrier on 12 monthly dates, pays a coupon at several dates, or allows early exercise? The future value at a date becomes a function of the state at that date. Instead of integrating just once, integrate *backward between observation dates*.
+
+Let $V_{j+1}(y)$ be the option's value immediately after all rules at the next observation date have been applied. Let $p_j(y\mid x)$ be the **unrestricted transition density** from state $x$ to $y$ over the interval $[t_j,t_{j+1}]$. With deterministic rate $r$,
+
+$$\boxed{\widetilde V_j(x)=e^{-r(t_{j+1}-t_j)}\int_{\mathcal D_{j+1}}p_j(y\mid x)V_{j+1}(y)\,dy.}$$
+
+At a fixing, apply the contractual event rule, for example $V_j(x)=\mathbf1_{\{x\in D_j\}}\widetilde V_j(x)$ for a discretely monitored knock-out, assuming the value is defined immediately after that fixing. With early exercise replace the continuation by $\max(g_j(x),\widetilde V_j(x))$ where the holder may exercise. These are distinct operators and their **order matters**.
+
+Numerical quadrature replaces the integral by a weighted sum:
+
+$$\widetilde V_j(x_i)\approx e^{-r\Delta t_j}\sum_{n=1}^{N}w_n\,p_j(y_n\mid x_i)V_{j+1}(y_n).$$
+
+**Layman version:** imagine one hundred possible next-month prices on a ruler. At each price, take the future ticket value, multiply by the chance of reaching that price, then add. Repeat backward month by month. A matrix is just a tidy spreadsheet containing all those chances. The cleverness of QUAD is placing integration nodes at the payoff kinks, exercise thresholds and barrier levels, and using high-order quadrature or extrapolation to reduce numerical error. This is much more than calling `scipy.integrate.quad` once.
+
+Andricopoulos, Widdicks, Duck and Newton introduced the quadrature framework for a broad range of option features in 2003 and extended it to complex multi-asset/path-dependent cases in 2007. Later work by Chen, Härkönen and Newton addressed extensions to other underlying processes through transition-density approximations. **The method is not automatically exact** merely because an integral is involved. The transition density, event operator, spatial quadrature, truncation and temporal model approximation each require validation. [1–3]
+
+### K.6.2 Continuous monitoring versus discrete monitoring
+
+**Fixing-only contract:** the transition from one fixing to the next is unrestricted. If spot crossed and recovered *between* fixings, the contract does not knock out. Apply the barrier mask only at contractual observation times. For GBM the interval transition is exactly lognormal, so no intermediate time grid is needed between fixings.
+
+**Continuously watched contract:** use the **killed** interval kernel $p_D(y\mid x)$, which already excludes paths that touched the wall between endpoints. Under constant GBM, this is exactly the reflected kernel; under general LV/SV/SLV, constructing or approximating $p_D$ is the hard part. Replacing it by the unrestricted kernel and merely rejecting out-of-domain endpoints changes the contract to a discretely monitored approximation.
+
+**Two-way algorithmic view:**
+
+$$\begin{aligned}
+\text{Forward density: }&a_{j+1}(y)=\int_Dp_D(y\mid x)a_j(x)dx,\\
+\text{Backward value: }&V_j(x)=e^{-r\Delta t}\int_Dp_D(y\mid x)V_{j+1}(y)dy.
+\end{aligned}$$
+
+The forward method moves *probability mass*; the backward method moves *expected money*. They are dual calculations when the same kernel, quadrature conventions and discounting are used. For stochastic rates, include the random discount factor in a **discounted transition kernel** or augment the state with accumulated discounting; do not pull out $e^{-r\Delta t}$ when $r$ is random.
+
+### K.6.3 Simpson and Gauss quadrature, explained to a teenager
+
+The rectangle rule estimates an area using rectangles. The trapezoid rule uses sloping roofs. Simpson's rule bends a little parabola through three sample points, which captures curvature better. On three equally spaced nodes $a,a+h,a+2h$,
+
+$$\int_a^{a+2h}f(x)dx\approx\frac h3[f(a)+4f(a+h)+f(a+2h)].$$
+
+**Why 1–4–1?** The middle point tells us how much the curve bows between the endpoints. Fitting and integrating the quadratic interpolating polynomial gives exactly those weights. Gauss–Legendre quadrature instead chooses both sample locations and weights to integrate polynomials of degree up to $2N-1$ exactly with $N$ nodes. That exactness applies to polynomials, **not** automatically to option payoff kinks or a misrepresented killed kernel. Split the domain at known nonsmooth points before applying high-order rules.
+
+### K.6.4. A real numerical trap: a quadrature rule that misses the barrier
+
+The probability event is $\{\ell<X_{T/2}<h,\ \max(k,\ell)<X_T<h\}$. For a discretely monitored call, its two nested Gaussian transition integrals are shown in Chapter 22. In a reproducible GBM example, **48-point Gauss–Hermite without boundary splitting returned 5.1099508509**, whereas **boundary-aligned 64-point Gauss–Legendre and independent SciPy integration both returned 4.6457042681**. The naive error was $+0.4642465828$.
+
+**In everyday language:** imagine measuring the area of a field with a sharp fence running through it. If your measuring points fall on either side but never respect the fence, a sophisticated average can still be wrong. Split the area at the fence first; then use an accurate rule inside each smooth region.
+
+The **probability pie** is unchanged by the numerical method: survival at both fixing times, hit at a fixing, and terminal out-of-money outcomes still partition the paths. What changed is how accurately the algorithm counts and values those paths. Do not label the weighted mirror image as an extra slice. The test concerns **fixing-only monitoring** and does not establish continuous-barrier accuracy or diagnose any existing manuscript implementation. See the full experiment in Chapter 22 and `validation_batch6.py`.
+
+
+**See Figure K-QUAD-1 in Chapter 22** for the numerical error curves, and rerun the notebook’s Chapter 22 / Appendix K.6.4 cells to regenerate the PNG.
+
+### K.6.5. The exercise pie: when the rabbit chooses to stop
+
+For a Bermudan knock-out, split the paths into **first knockout before exercise**, **exercise at date 1**, **exercise at date 2**, and so on, **terminal payment without earlier exercise**, and **expiry without payment**. These are mutually exclusive categories under one pricing measure, so they make a genuine probability pie. A separate discounted-payoff chart answers a different question: how much money each category contributes to the option's price. The exercise boundary is discovered *backward* by comparing exercise payoff with killed-kernel continuation; the probabilities of exercising at different dates can then be propagated *forward* under that exercise policy. The companion notebook currently draws prices and critical spots, **not** a validated forward exercise-probability pie.
+
+**Why QUAD rather than LSMC here?** Longstaff–Schwartz uses simulated paths and least-squares regression to estimate continuation values. In a low-dimensional GBM problem with a known killed density, deterministic quadrature computes the conditional expectation directly; root finding then identifies where it equals the immediate payoff. That removes regression and sampling errors but does not remove spatial discretization, boundary or model errors. See Chapter 22.8 for the balanced discussion, and retain LSMC as a major research contribution for complex/high-dimensional stopping problems.
+
+### K.6.6. BACE: fitting the *convergence*, not the continuation value
+
+A least-squares fit is not automatically Longstaff–Schwartz. LSMC fits a function of *today's state* to estimate future conditional cashflows. Our experimental BACE pilot fits the sequence of **already calculated Bermudan prices** against the number of exercise dates. Richardson removes an assumed leading power; fractional-power fits allow less regular behavior; BACE adds financial constraints and, in its proposed full form, exercise-boundary information. **In the first held-out test, the constrained price-only BACE pilot did not outperform first-order Richardson.** This is a research finding to preserve, not hide. See Chapter 22.9 and Figure 22-BACE-1.
+
+## K.7. The complete quadrature cheat sheet: what is integrated, and what is missing?
+
+| Contract / model | Genuine probability event | Quadrature object | State needed | Reflection? | Exactness / main caveat |
+|---|---|---|---|---|---|
+| European vanilla GBM | $S_T>K$ or $S_T<K$ | $e^{-rT}\int g(S_0e^x)\phi_Q(x)dx$ | Log spot | Not needed | Exact model integral; numerical integration error |
+| Single KO GBM | ITM and never touch | Payoff times one-wall killed density | Log spot | **Exact** | Continuous fixed barrier; zero rebate |
+| Single KI GBM | ITM and touch at least once | Payoff times free-minus-killed density | Log spot | **Exact** | Must retain forbidden-side terminal density |
+| Double KO GBM | ITM and stay between both walls | Bounded integral of image/sine killed kernel | Log spot | Infinite images | Series truncation and cancellation |
+| Double KI, either wall | ITM and hit either wall | Vanilla minus double KO | Log spot | Via KO | Not the same as requiring both walls |
+| Discrete barrier GBM, QUAD | Stay within fixing rule at fixing dates | Unrestricted exact interval kernel + masks | Log spot | Not required | Exact interfixing transition, numerical spatial quadrature |
+| Continuous barrier GBM, QUAD | Survive *within* every interval | Exact killed interval kernel | Log spot | **Exact** | Numerical quadrature error |
+| Moving exponential wall GBM | Avoid $B(t)=B_0e^{ct}$ | Killed kernel for $\log(S_t/B(t))$ | Relative log spot | Exact after drift adjustment | Terminal payoff still uses actual $S_T$ |
+| General curved wall | Avoid $B(t)$ | Moving-boundary killed kernel or first-hit Volterra | Spot and time | Generally no | Product-integration and time-boundary error |
+| Dupire LV | Avoid spot barrier | Killed state-dependent transition quadrature | Spot | Generally no | Kernel, time, spatial and boundary errors |
+| Heston / general SV | Avoid spot barrier | Joint $(S,v)$ killed transition | Spot and variance | Generally no | Correlation and full-state boundary treatment |
+| SABR | Avoid monitored $F$ barrier | Joint $(F,\alpha)$ transition, absorbed in $F$ | Forward and vol factor | Generally no | CEV degeneracy, boundary choice, calibration |
+| SLV / LSV | Avoid spot barrier | Joint $(S,v)$ with leverage $L(S,t)$ | Spot and variance | Generally no | Leverage calibration does not determine path hits uniquely |
+| HW1F short-rate barrier | Avoid $r_t$ level | Gaussian-rate killed kernel + discounted expectation | Rate factor (and discount treatment) | Special cases only | Mean-reverting/time-varying boundary, stochastic discounting |
+| HW1F bond-price barrier | Avoid $P(t,U)$ level | Transform bond barrier to factor boundary | Rate factor | Special cases only | Boundary usually time dependent |
+| LGM / G2++ | Avoid rate/bond/swap observable wall | Multi-factor killed kernel + discounting | 1 or 2 factors | Rare simple cases | Swap-rate barrier may be nonlinear in factors |
+| Cheyette / generalized HJM | Avoid rate, bond or swap barrier | Multi-state discounted killed kernel | Factors incl. path integrals | No generic mirror | State closure, stochastic discount and model-specific mapping |
+| American/Bermudan barrier | ITM and survive, with exercise choice | Backward QUAD + max operator | State plus survival | Kernel-dependent | Exercise and barrier operators must be ordered |
+| Rebate at first touch | First-hit time $\tau\le T$ | $\int_0^T\!E[D_\tau R\mid\tau=t]f_\tau(t)dt$ | Hit time and discount state | GBM special case | Do not discount a touch rebate to expiry |
+| Parisian / occupation barrier | Cumulative or consecutive time threshold | Augmented-state quadrature/transform | Spot plus clock | No simple mirror | Endpoint masking misses excursions |
+| Jump models | First jump or continuous hit | Jump-aware killed semigroup | Model state | Brownian mirror insufficient | Overshoots; jump boundary convention |
+
+### K.7.1 A crucial nomenclature clarification
+
+**SLV** usually means *stochastic local volatility*; **LSV** often means *local stochastic volatility*. In many practitioner texts they refer to the same hybrid family, not two independently specified models. Use the chosen abbreviation consistently and define the exact SDE and leverage convention before pricing.
+
+## K.8. The model gallery: keep the probability pie, change the probability engine
+
+### K.8.1 Dupire local volatility: different weather at different prices
+
+**Story.** Imagine the walker moves quickly near one street and slowly near another. A mirror trick that assumes equal speeds on both sides of a wall can no longer pair journeys with equal probability.
+
+**Event:** for a lower barrier, $\mathbb Q(S_T>K,\min_{t\le T}S_t>L)$ and its complement among ITM paths. The pie remains valid.
+
+**Dynamics:** $dS_t=(r-q)S_tdt+\sigma_{\rm loc}(S_t,t)S_tdW_t^Q$.
+
+**Quadrature:** build or approximate a killed transition density $K_D(t,s;t+\Delta t,s')$ and propagate probability in $s'$; then integrate payoff. A local Gaussian with frozen $\sigma_{\rm loc}$ is a **short-time approximation**; it is not an exact continuous-barrier kernel. For a narrow step, bridge survival with a locally frozen coefficient is also an approximation whose convergence must be tested.
+
+**What cannot be claimed:** no universal static $w\phi(x-2b)$ image, and no assurance that a model fitting vanilla options fits first-touch probabilities. **Test:** constant $\sigma_{\rm loc}\to\sigma$ should recover the GBM killed kernel and prices.
+
+### K.8.2 SABR: the walker carries a changing speed dial
+
+**Story.** Spot moves, but its volatility itself moves randomly. If the walker suddenly speeds up, both the chance of touching the wall and the chance of ending ITM change together.
+
+**Example dynamics:** $dF_t=\alpha_tF_t^\beta dW_t^1$, $d\alpha_t=\nu\alpha_t dW_t^2$, with $d\langle W^1,W^2\rangle_t=\rho dt$, under a specified forward measure and appropriate drift conventions. For $\beta<1$, boundary behavior at $F=0$ must be specified.
+
+**Event:** $\{F_T>K,\min_{t\le T}F_t>L\}$ or the corresponding upper-wall event. **Numerics:** propagate a joint killed density $p_{\rm alive}(F,\alpha,t)$ or solve the dual backward integral equation in two dimensions. The terminal payoff integral is two-dimensional, even if the payoff depends only on $F_T$.
+
+**No magic:** Hagan's familiar SABR implied-volatility approximation is a vanilla-price approximation, **not** an exact barrier hitting law. At $\nu\to0$, the model reduces to constant-volatility CEV; only for $\beta=1$ does the familiar lognormal reflection follow directly. At $\rho=0$, independence of the Brownian drivers alone does not automatically supply a general one-dimensional mirror for arbitrary $\beta$ and state geometry.
+
+### K.8.3 SLV/LSV: the walker has a changing speed dial and a street map
+
+**Example:** $dS_t=(r-q)S_tdt+L(S_t,t)\sqrt{v_t}S_tdW_t^S$, together with a correlated variance process. The leverage $L$ depends on spot and time, and the variance $v$ changes randomly.
+
+**Probability pie:** unchanged event definitions, but evaluate under the **full joint state**. A spot-only transition is generally not Markov. If $L$ is calibrated to reproduce Dupire vanilla marginals, that does not make SLV barrier prices equal to LV barrier prices.
+
+**Numerics:** use a two-dimensional killed transition with careful treatment of variance positivity and correlation; a conditional moment approximation may accelerate integration but introduces a separate error. **Check:** if variance becomes deterministic and leverage is constant, recover GBM. If variance becomes deterministic but leverage remains state-dependent, recover LV, not automatically GBM.
+
+### K.8.4 Hull–White one-factor (HW1F): the barrier can be on interest rates
+
+**Story.** Now the walker is a short interest rate, not a share price. The rate can move below zero, and tomorrow's money is discounted at a rate that changes along the path.
+
+Under the one-factor Gaussian short-rate model,
+
+$$dr_t=[\theta(t)-a r_t]dt+\sigma_r(t)dW_t^Q.$$
+
+A rate barrier $r_t<B$ is a path event. Under HW1F the rate transition without a barrier is Gaussian, but its drift is **mean reverting**, not constant Brownian drift. A fixed rate wall does not generally admit the one-image GBM reflection. In a shifted Gaussian factor $x_t$, a bond price often has the exponential-affine form $P(t,U)=A(t,U)e^{-B(t,U)x_t}$; a bond-price barrier becomes a **time-dependent factor boundary**, even when the quoted bond barrier is fixed.
+
+**Correct price architecture:**
+
+$$V_0=\mathbb E^Q\left[e^{-\int_0^T r_sds}\,g(r_T,\ldots)\,\mathbf1_{\{\tau>T\}}\right].$$
+
+The discount factor is random. Do **not** use $e^{-rT}$ or the equity stock-numeraire formula without redefining the numeraire and payoff. One route is a discounted killed kernel in the rate factor; another is to augment the state by $A_t=\int_0^t r_sds$. If the payoff is at $T$, the $T$-forward measure can simplify discounting to $P(0,T)\mathbb E^{Q^T}[g\mathbf1_{\tau>T}]$, with the correctly transformed factor drift. **Check:** no barrier gives the standard Gaussian/HW bond or option benchmark; time-dependent boundaries and discounting are separately validated.
+
+### K.8.5 Cheyette / generalized HJM: the barrier may live on a whole curve
+
+**Story.** Instead of one interest rate, imagine a whole row of rates for different maturities. A shock changes the shape of that row, and the option may watch a swap rate calculated from many points on it.
+
+A representative finite-dimensional Cheyette-style realization may have state variables $(x_t,y_t)$, where $x$ drives the curve and $y$ tracks a variance-related integral; the exact drift, volatility loading and bond reconstruction are model-specific. A rate or swap barrier is often a **curved surface in state space**, not a horizontal line.
+
+**Probability:** $\mathbb Q^N(\text{terminal payoff condition},\ \text{monitored curve observable never touches wall})$, with numeraire $N$ chosen to match the cashflow. **Quadrature:** discounted joint-state transition or a suitable forward-measure transition, integrated over the surviving state region. If a Markov realization is not available for the chosen generalized model, an additional state approximation or path method is required. There is **no generic Cheyette reflection multiplier**, no universal two-CDF formula, and no claim that the attached manuscript's exploratory calibration and numerical implementations have been independently certified.
+
+**Check:** reconstruct the initial curve exactly under the specified model, test discount-bond martingales under their proper numeraires, verify the barrier observable from the full state, and refine every state dimension. Compare a special Gaussian one-factor limit against HW1F where the parameterization genuinely reduces to it.
+
+### K.8.6 Special uncorrelated stochastic volatility: when conditioning rescues reflection
+
+For a lognormal spot with *independent* variance process and $\rho=0$,
+
+$$d\log S_t=(r-q-\tfrac12v_t)dt+\sqrt{v_t}\,dW_t,$$
+
+condition on the entire variance path $v_{[0,T]}$. Then the centered noise is Brownian motion in the **variance clock** $A_t=\int_0^t v_sds$. If $r-q=0$, the conditional log drift is $-\tfrac12dA_t$, so the barrier is flat in variance time and the standard one-wall image construction applies conditionally. More generally, with nonzero carry, the conditional drift includes $(r-q)dt$; after time change it is not generally a constant drift per unit variance time, so the simple one-image shortcut need not apply unless extra structure is present. Integrate the conditional result over the variance-path distribution only after verifying these conditions.
+
+This is a **restricted example**, not a blanket claim that every $\rho=0$ stochastic-volatility model has an exact GBM reflection formula.
+
+## K.9. How to build a probability pie in any model
+
+Pick a **single** pricing measure and define mutually exclusive events before evaluating anything. For a call with one wall, the simplest pie is:
+
+$$\begin{aligned}
+P_1&=\mathbb Q(S_T>K,\tau>T),\\
+P_2&=\mathbb Q(S_T>K,\tau\le T),\\
+P_3&=\mathbb Q(S_T\le K),\\
+P_1+P_2+P_3&=1.
+\end{aligned}$$
+
+For a put replace $S_T>K$ by $S_T<K$ and reverse the OTM event. For a double barrier, split $P_2$ into **first hit lower** and **first hit upper** if the product needs that distinction. These first-hit categories are mutually exclusive for continuous paths starting strictly between the walls; “ever hit lower” and “ever hit upper” are *not* mutually exclusive because one path can hit both.
+
+To build the **value pie**, instead calculate the nonnegative contributions
+
+$$V_1=\mathbb E^Q[D_Tg(S_T)\mathbf1_{\{\tau>T\}}],\quad V_2=\mathbb E^Q[D_Tg(S_T)\mathbf1_{\{\tau\le T\}}].$$
+
+Normalize $V_1,V_2$ by $V_1+V_2$ **only when the sum is positive**. The value pie then says what share of the *vanilla option value* belongs to the knock-out versus knock-in contract. Do not compare it directly with the probability pie. With stochastic discounting, $D_T=e^{-\int_0^T r_sds}$ is path dependent; the value partition still works.
+
+## K.10. Chapter integration map for the master manuscript
+
+This is the recommended **non-destructive insertion plan**, not a claim that the original file has already been patched.
+
+| Master location | Insert from Appendix K | Why the reader needs it there |
+|---|---|---|
+| Introduction, after “From Ordinary Options to Path-Dependent Derivatives” | K.0 and K.1 story | Establish probability before notation |
+| Chapter 1, immediately after contract specification | K.2 genuine event pie | Separate terminal outcome from journey |
+| Chapter 2, after log-space transformation | K.1 log-return integral and K.3 price inversion | Make $\log$ a geometric tool, not a ritual |
+| Chapter 3, before existing reflection proof | K.3 first-touch pairing, drift removal and power-law derivation | Explain the origin of the image weight line by line |
+| Chapter 4, before CDF closed forms | K.4 and K.5 numerical integral | Show quadrature works before CDF shortcuts |
+| Chapter 5, double barriers | K.9 first-hit categories and companion double-wall series | Avoid overlapping probability slices |
+| Chapter 8, Brownian bridges | K.6 monitoring distinction | Explain invisible intrastep crossings |
+| Chapter 11, killed transition matrices | K.6 forward/backward kernels | Connect mass flow to continuation value |
+| Chapter 12 / 19, HW1F | K.8.4 | Make random discounting explicit |
+| Chapter 13, Dupire LV | K.8.1 | Explain why mirror symmetry fails |
+| Chapter 14, SABR and SLV | K.8.2–K.8.3 | Require full state and separate numerical errors |
+| Chapters 24–25, HJM/Cheyette | K.8.5 | Distinguish factor-space boundary and numeraire |
+| Chapter 22, quadrature | K.6–K.7 | Present original QUAD, kernels and cheat sheet |
+| Chapter 17/26, validation | K.9 and K.11 | Require probability mass and price parity |
+
+**Editorial preservation rule:** insert teaching material without replacing existing derivations, examples, research caveats, or notebook references. Preserve the original 26-chapter structure. Add local equation labels only after a collision scan of the master document; do not invent permanent numbering in this standalone appendix.
+
+## K.11. Pedagogical and numerical audit
+
+- [x] Every displayed probability pie uses **one measure** and mutually exclusive events.
+- [x] The image is explicitly distinguished from a probability slice.
+- [x] Vanilla is introduced before reflection and before normal-CDF shortcuts.
+- [x] The log-space reflection $x\mapsto2b-x$ is derived before $S\mapsto B^2/S$.
+- [x] The multiplier $(B/S_0)^{2\mu/\sigma^2}$ is derived by Gaussian square completion.
+- [x] Both call and put, upper and lower GBM numerical parity checks executed.
+- [x] Direct quadrature and independent two-measure GBM checks executed for the KO cases.
+- [ ] Full strike-regime parameter sweep and double-barrier numerical suite not yet executed in this Appendix K laboratory.
+- [ ] Full QUAD implementation for discrete fixings, continuous LV, joint SABR/SLV and rate-factor models **not implemented** by the supplied introductory script.
+- [ ] HW1F and Cheyette model-specific discounted-kernel convergence and calibration tests **not executed**.
+- [ ] Master manuscript integration, figure-path resolution, equation-number collision scan and whole-book validation **not performed**.
+
+### Boundary exercises for the reader
+
+1. Move the lower wall from 80 toward zero. Which probability-pie slice must shrink? What happens to the DO and DI prices?
+2. Move the upper wall from 120 toward infinity. What happens to the up-and-out call?
+3. Set $K=H$ for an up-and-out call. Explain *without calculus* why its value is zero.
+4. Set $K=L$ for a down-and-out put. Explain why its value is zero.
+5. Let $\sigma\to0$. Draw the deterministic trajectory $S_t=S_0e^{(r-q)t}$ and inspect whether it touches the wall. Why can substituting $\sigma=0$ directly into the image exponent fail?
+6. Change a continuously watched wall into a monthly fixing rule. Why should a free transition between fixings replace a killed transition?
+7. In a two-factor SV model, can two states with identical spot but different variance have the same probability of touching the wall? Explain why not generally.
+8. Draw two pies for the same call: one with $\mathbb Q$ path frequencies, another with discounted **payoff contributions**. Why do the slices differ?
+
+## K.12. Bibliography and provenance
+
+1. Andricopoulos, A. D., Widdicks, M., Duck, P. W. & Newton, D. P. (2003). “Universal option valuation using quadrature methods.” *Journal of Financial Economics*, 67(3), 447–471. https://doi.org/10.1016/S0304-405X(02)00257-X. Primary QUAD architecture.
+2. Andricopoulos, A. D., Widdicks, M., Newton, D. P. & Duck, P. W. (2007). “Extending quadrature methods to value multi-asset and complex path dependent options.” *Journal of Financial Economics*, 83(2), 471–499. Multi-state/path-dependent extension.
+3. Chen, D., Härkönen, H. J. & Newton, D. P. (2014). “Advancing the universality of quadrature methods to any underlying process for option pricing.” *Journal of Financial Economics*, 114(3), 600–612. https://doi.org/10.1016/j.jfineco.2014.07.014. Transition-density extensions and approximation.
+4. Reiner, E. & Rubinstein, M. (1991). “Breaking Down the Barriers.” *Risk*, 4(8), 28–35. Classical analytical single-barrier formula families.
+5. Broadie, M., Glasserman, P. & Kou, S. G. (1997). “A Continuity Correction for Discrete Barrier Options.” *Mathematical Finance*, 7(4), 325–349. https://doi.org/10.1111/1467-9965.00035.
+6. Glasserman, P. (2004). *Monte Carlo Methods in Financial Engineering*. Springer. Bridge simulation, conditional expectations and error control.
+7. Brigo, D. & Mercurio, F. (2006). *Interest Rate Models: Theory and Practice*, 2nd ed. Springer. Gaussian short-rate models and measure conventions.
+8. Hagan, P. S., Kumar, D., Lesniewski, A. S. & Woodward, D. E. (2002). “Managing Smile Risk.” *Wilmott*, September, 84–108. SABR smile approximation, not an exact barrier formula.
+9. Dupire, B. (1994). “Pricing with a Smile.” *Risk*, 7(1), 18–20. Local volatility.
+10. The attached *Through the Looking-Glass: A Barrier Options Field Guide*, Chapters 1–5, 8, 11–14, 17, 19, 22 and 24–26. Existing mathematical and computational context.
+
+**Sources and figures:** The four charts in this appendix were generated with Python/Matplotlib from the stated illustrative GBM parameters, not by image generation. They are reproducible by `appendix_k_lab.py`. The Andricopoulos publication details were checked against university research-portal and journal records. This appendix is an **educational GBM numerical demonstration plus a model-extension specification**; it does not mislabel the advanced-model descriptions as working, independently validated pricing engines.
+
+
+## Editorial A4 mathematical layout standard (first-edition production checklist)
+
+This is a production note, not a new model or theorem. Keep the manuscript's original mathematics, but review every long display for A4 width before publication. Prefer `aligned`, `split`, `gathered` or `multline` with one algebraic contribution per row. Avoid huge inline fractions and wide markdown tables. Break Vanna/Volga terms into weight derivatives, Gaussian-argument derivatives and mixed terms; label the chain-rule source of each row. For HJM/Cheyette, define repeated factor integrals before displaying the full generator. For FFT, separate characteristic-function definition, damping and inversion rather than nesting them in one line. For double barriers, put the infinite sum on its own line and define the image coordinate separately.
+
+**Rendering acceptance:** A4 portrait at normal readable font size, no horizontal scrollbar, no clipped equation, readable legends, all figures resolved relative to `figures/`, and no broken cross-references. This checklist is **not** a claim that the full book has passed a rendering test.
