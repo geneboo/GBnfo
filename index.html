@@ -394,7 +394,7 @@ header.scrolled{box-shadow:0 4px 30px rgba(0,0,0,.6)}
 		</nav>
 	</header>
 	<div id="announcement-panel" class="announcement-panel" hidden aria-label="Announcements"><div id="announcement-track" class="announcement-track"></div><button type="button" class="announcement-dismiss" aria-label="Dismiss announcements">×</button></div>
-<a href='https://ko-fi.com/Q0L22COERE' target='_blank'><img height='36' style='border:0px;height:36px;' src='https://storage.ko-fi.com/cdn/kofi2.png?v=6' border='0' alt='Buy Me a Coffee at ko-fi.com' /></a>
+
 	<main id="app-main">
 		<!-- Sections will be injected here by JS -->
 	</main>
@@ -660,7 +660,7 @@ function bindAdaptiveGridResize() {
 			});
 
 			
-            if (!document.getElementById('header-arcade-link')) {
+			if (!document.getElementById('header-arcade-link')) {
                 const arcadeLink = document.createElement('a');
                 arcadeLink.id = 'header-arcade-link';
                 arcadeLink.href = './arcade.html';
@@ -668,6 +668,17 @@ function bindAdaptiveGridResize() {
                 arcadeLink.className = 'switcher-btn';
                 arcadeLink.innerHTML = '<i class="fas fa-gamepad"></i> Arcade';
                 switcherContainer.appendChild(arcadeLink);
+            }
+
+            if (!document.getElementById('header-kofi-link')) {
+                const kofiLink = document.createElement('a');
+                kofiLink.id = 'header-kofi-link';
+                kofiLink.href = 'https://ko-fi.com/Q0L22COERE';
+                kofiLink.target = '_blank';
+                kofiLink.rel = 'noopener noreferrer';
+                kofiLink.style.cssText = 'display:inline-flex;align-items:center;flex-shrink:0;';
+                kofiLink.innerHTML = '<img height="36" style="border:0;height:36px;display:block;" src="https://storage.ko-fi.com/cdn/kofi2.png?v=6" alt="Buy Me a Coffee at ko-fi.com" />';
+                switcherContainer.appendChild(kofiLink);
             }
 
 			// Build Main Sections
